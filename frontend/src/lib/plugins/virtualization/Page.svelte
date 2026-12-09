@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHeader from '$components/common/PageHeader.svelte';
 	import { virtualizationApi } from './api';
 	import type {
 		VirtualizationConnection,
@@ -129,27 +130,29 @@
 <svelte:head><title>Virtualization | Eero Dashboard</title></svelte:head>
 
 <div class="virtualization-page">
-	<header class="page-header">
-		<div>
-			<h1>Virtualization</h1>
-			<p class="text-muted">Proxmox nodes, their guests, and Docker containers</p>
-		</div>
-		<div class="header-actions">
+	<PageHeader title="Virtualization" meta="Proxmox nodes, their guests, and Docker containers">
+		{#snippet actions()}
 			<Button
+				variant="secondary"
 				icon="settings"
 				onclick={() => (showConnection = !showConnection)}
-				disabled={!connection}>Connection</Button
+				disabled={!connection}
 			>
+				Connection
+			</Button>
 			<Button
+				variant="secondary"
 				icon="refresh"
 				loading={refreshing}
 				disabled={!snapshot?.configured || saving}
 				onclick={() => {
 					if ($selectedNetworkId) void refresh($selectedNetworkId, true);
-				}}>Refresh</Button
+				}}
 			>
-		</div>
-	</header>
+				Refresh
+			</Button>
+		{/snippet}
+	</PageHeader>
 	<p class="refresh-schedule">
 		Background refresh every 10 minutes · Every 60 seconds while this page is visible
 	</p>
@@ -164,30 +167,34 @@
 		{/if}
 		{#if snapshot?.configured}
 			<div class="inventory-toolbar">
-				<label class="search-label" for="virtualization-search"
-					>Search<input
+				<label class="search-label" for="virtualization-search">
+					Search<input
 						id="virtualization-search"
 						class="input"
 						type="search"
 						bind:value={query}
 						placeholder="Node, guest, OS, or container"
-					/></label
+					/>
+				</label>
+				<label class="stopped-toggle">
+					<input type="checkbox" bind:checked={showStopped} /> Include stopped
+				</label>
+				<Button
+					variant="secondary"
+					icon={listView ? 'topology' : 'server'}
+					onclick={() => (listView = !listView)}
 				>
-				<label class="stopped-toggle"
-					><input type="checkbox" bind:checked={showStopped} /> Include stopped</label
-				>
-				<Button icon={listView ? 'topology' : 'server'} onclick={() => (listView = !listView)}
-					>{listView ? 'Diagram view' : 'List view'}</Button
-				>
+					{listView ? 'Diagram view' : 'List view'}
+				</Button>
 			</div>
 			<div class="inventory-status" aria-live="polite">
-				<span
-					>{refreshing
+				<span>
+					{refreshing
 						? 'Refreshing inventory…'
 						: snapshot.collected_at
 							? `Last updated ${new Date(snapshot.collected_at).toLocaleString()}`
-							: 'Waiting for the first inventory'}</span
-				>
+							: 'Waiting for the first inventory'}
+				</span>
 				{#if snapshot.stale}<span class="stale-label">Last known inventory</span>{/if}
 				{#if snapshot.error}<span class="inventory-error">{snapshot.error}</span>{/if}
 			</div>
@@ -222,8 +229,6 @@
 		flex-direction: column;
 		gap: var(--space-4);
 	}
-	.page-header,
-	.header-actions,
 	.inventory-toolbar,
 	.inventory-status {
 		display: flex;
@@ -231,20 +236,10 @@
 		gap: var(--space-3);
 		align-items: center;
 	}
-	.page-header {
-		justify-content: space-between;
-		align-items: flex-start;
-	}
-	h1 {
-		margin-bottom: var(--space-1);
-	}
-	.page-header p {
-		margin: 0;
-	}
 	.refresh-schedule,
 	.diagram-tip {
 		margin: 0;
-		font-size: 0.8rem;
+		font-size: var(--text-xs);
 		color: var(--color-text-secondary);
 	}
 	.inventory-toolbar {
@@ -254,7 +249,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-1);
-		font-size: 0.8rem;
+		font-size: var(--text-xs);
 		flex: 1;
 		min-width: 220px;
 	}
@@ -263,13 +258,13 @@
 		align-items: center;
 		gap: var(--space-2);
 		padding-bottom: var(--space-2);
-		font-size: 0.85rem;
+		font-size: var(--text-sm);
 	}
 	.stopped-toggle input {
 		width: auto;
 	}
 	.inventory-status {
-		font-size: 0.8rem;
+		font-size: var(--text-xs);
 		color: var(--color-text-secondary);
 	}
 	.stale-label {

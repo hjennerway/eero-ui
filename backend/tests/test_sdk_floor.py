@@ -1,8 +1,13 @@
 """The installed eero-api must satisfy the floor declared in pyproject.toml.
 
 The floor moves when a feature relies on a newer SDK (8.4.1 live-verified
-``create_burst_reporter``, eero-ui#458); this keeps ``uv.lock`` and the
-declared range from drifting apart.
+``create_burst_reporter``, eero-ui#458; 8.5.2 adds the Multi-Admin network
+merge, the JSON-body ``set_sqm``, profile-backed schedules with capitalised
+days, the profile content-filter setter and the cache-placeholder fix; 8.5.3
+live-verified create/delete profile, profile schedule update and power-saving
+schedule create/update/delete on 2026-12-03, and makes power-saving ``days``
+capitalised full names - ``Monday`` - raising ``EeroValidationException`` for
+anything else, e.g. ``mon``); this keeps ``uv.lock`` and the declared range from drifting apart.
 """
 
 import re
@@ -22,10 +27,11 @@ def _declared_eero_api_specifier() -> SpecifierSet:
     return SpecifierSet(requirement.removeprefix("eero-api"))
 
 
-def test_floor_is_at_least_8_4_1():
-    """The burst reporter is live-verified only from 8.4.1 on."""
-    assert Version("8.4.0") not in _declared_eero_api_specifier()
-    assert Version("8.4.1") in _declared_eero_api_specifier()
+def test_floor_is_at_least_8_5_3():
+    """Power-saving day normalisation and the verified writes need 8.5.3."""
+    assert Version("8.5.2") not in _declared_eero_api_specifier()
+    assert Version("8.5.3") in _declared_eero_api_specifier()
+    assert Version("9.0.0") not in _declared_eero_api_specifier()
 
 
 def test_installed_sdk_satisfies_the_declared_floor():

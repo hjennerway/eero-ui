@@ -119,7 +119,7 @@
 		{#if error}<p class="form-error" role="alert">{error}</p>{/if}
 		{#if testMessage}<p class="test-success" role="status">{testMessage}</p>{/if}
 		{#if loading}<p role="status">Loading connection…</p>
-		{:else if !status}<Button onclick={() => void load()}>Retry</Button>
+		{:else if !status}<Button variant="secondary" onclick={() => void load()}>Retry</Button>
 		{:else}
 			<form
 				bind:this={form}
@@ -177,13 +177,13 @@
 							required
 						/>
 					</div>
-					<label class="toggle"
-						><input type="checkbox" bind:checked={https} onchange={toggleHTTPS} />Use HTTPS</label
-					>
+					<label class="toggle">
+						<input type="checkbox" bind:checked={https} onchange={toggleHTTPS} />Use HTTPS
+					</label>
 					{#if https}
-						<label class="toggle"
-							><input type="checkbox" bind:checked={verifyTLS} />Verify NAS certificate</label
-						>
+						<label class="toggle">
+							<input type="checkbox" bind:checked={verifyTLS} />Verify NAS certificate
+						</label>
 						{#if !verifyTLS}<p class="text-muted">
 								Certificate verification is disabled. Use this only for a trusted NAS with a
 								self-signed certificate.
@@ -196,17 +196,22 @@
 					</p>
 					<div class="actions">
 						<Button
+							variant="secondary"
 							type="button"
 							disabled={!canConnect || busy !== null}
 							loading={busy === 'test'}
-							onclick={() => void run('test')}>Test connection</Button
+							onclick={() => void run('test')}
 						>
+							Test connection
+						</Button>
 						<Button
 							type="submit"
 							variant="primary"
 							disabled={!canConnect || busy !== null}
-							loading={busy === 'save'}>Save connection</Button
+							loading={busy === 'save'}
 						>
+							Save connection
+						</Button>
 					</div>
 					{#if status.enabled}
 						<div class="disconnect">
@@ -214,8 +219,10 @@
 								variant="danger"
 								disabled={busy !== null}
 								loading={busy === 'disconnect'}
-								onclick={() => void run('disconnect')}>Remove connection</Button
+								onclick={() => void run('disconnect')}
 							>
+								Remove connection
+							</Button>
 							<p class="text-muted">
 								Removes the saved QTS login. Disk health and storage monitoring continue.
 							</p>

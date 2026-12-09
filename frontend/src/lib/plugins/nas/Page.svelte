@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHeader from '$components/common/PageHeader.svelte';
 	import { nasApi } from '#lib/plugins/nas/api.js';
 	import { onMount } from 'svelte';
 	import type { NASHealth, NASSnapshot, NASStorage } from '#lib/plugins/nas/types.js';
@@ -109,26 +110,26 @@
 <svelte:head><title>NAS | Eero Dashboard</title></svelte:head>
 
 <div class="nas-page">
-	<header class="page-header">
-		<div>
-			<h1>NAS</h1>
-			<p class="text-muted">Disk health, storage status and capacity on your network.</p>
-		</div>
-		<Button
-			variant="secondary"
-			disabled={loading || !$selectedNetwork}
-			onclick={() => {
-				if ($selectedNetwork?.id) void load($selectedNetwork.id, false, true);
-			}}><Icon name="refresh" size={16} /> Refresh</Button
-		>
-	</header>
+	<PageHeader title="NAS" meta="Disk health, storage status and capacity on your network.">
+		{#snippet actions()}
+			<Button
+				variant="secondary"
+				disabled={loading || !$selectedNetwork}
+				onclick={() => {
+					if ($selectedNetwork?.id) void load($selectedNetwork.id, false, true);
+				}}
+			>
+				<Icon name="refresh" size={16} /> Refresh
+			</Button>
+		{/snippet}
+	</PageHeader>
 
 	{#if error}<p class="notice error" role="alert">{error}</p>{/if}
 	{#if loading}<p class="text-muted" role="status">Reading NAS status…</p>{/if}
 	{#if !$selectedNetwork}
-		<Card title="Select a network"
-			><p class="text-muted">Choose a network to see its NAS devices.</p></Card
-		>
+		<Card title="Select a network">
+			<p class="text-muted">Choose a network to see its NAS devices.</p>
+		</Card>
 	{:else if !loading && !error && snapshots.length === 0}
 		<Card title="Connect your QNAP">
 			<p>No NAS is configured for this network.</p>
@@ -158,19 +159,21 @@
 					<p class="text-muted">{nas.host}{nas.model ? ` · ${nas.model}` : ''}</p>
 				</div>
 				<div class="observation">
-					<strong class:unreachable={nas.status === 'unreachable'}
-						>{nas.stale
+					<strong class:unreachable={nas.status === 'unreachable'}>
+						{nas.stale
 							? 'Cached reading — awaiting refresh'
 							: nas.status === 'online'
 								? 'Responding'
-								: 'Unreachable'}</strong
-					><span class="text-muted">{observedAt(nas.observed_at)}</span>
+								: 'Unreachable'}
+					</strong><span class="text-muted">{observedAt(nas.observed_at)}</span>
 					<Button
 						variant="secondary"
 						onclick={() => {
 							if ($selectedNetwork?.id) connectionNAS = { nas, networkId: $selectedNetwork.id };
-						}}>QTS connection</Button
+						}}
 					>
+						QTS connection
+					</Button>
 				</div>
 			</div>
 			{#each nas.warnings as warning}<p class="notice" role="status">{warning}</p>{/each}
@@ -181,10 +184,10 @@
 					{:else}
 						<div class="health-summary" aria-label="Disk health summary">
 							{#each ['good', 'warning', 'critical', 'unknown'] as category}
-								<span class="badge {category}"
-									>{nas.disks.filter((disk) => disk.health === category).length}
-									{labels[category as NASHealth]}</span
-								>
+								<span class="badge {category}">
+									{nas.disks.filter((disk) => disk.health === category).length}
+									{labels[category as NASHealth]}
+								</span>
 							{/each}
 						</div>
 						<div class="disk-grid">
@@ -326,20 +329,17 @@
 		flex-direction: column;
 		gap: var(--space-4);
 	}
-	.page-header,
 	.device-header {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-4);
 	}
-	h1,
 	h2,
 	h3,
 	p {
 		margin: 0;
 	}
-	.page-header p,
 	.device-header p {
 		margin-top: var(--space-2);
 	}
@@ -455,7 +455,6 @@
 		overflow-wrap: anywhere;
 	}
 	@media (max-width: 600px) {
-		.page-header,
 		.device-header {
 			align-items: flex-start;
 		}

@@ -52,28 +52,28 @@
 	</p>
 	{#if error}<p role="alert" class="form-error">{error}</p>{/if}
 	<div class="form-grid">
-		<label for="pve-url"
-			>Proxmox address<input
+		<label for="pve-url">
+			Proxmox address<input
 				id="pve-url"
 				class="input"
 				type="url"
 				bind:value={url}
 				placeholder="https://192.168.4.10:8006"
 				required
-			/></label
-		>
-		<label for="pve-token-id"
-			>API token ID<input
+			/>
+		</label>
+		<label for="pve-token-id">
+			API token ID<input
 				id="pve-token-id"
 				class="input"
 				bind:value={tokenId}
 				placeholder="monitoring@pve!eero-ui"
 				required
 				autocomplete="off"
-			/></label
-		>
-		<label for="pve-token-secret"
-			>API token secret<input
+			/>
+		</label>
+		<label for="pve-token-secret">
+			API token secret<input
 				id="pve-token-secret"
 				class="input"
 				type="password"
@@ -81,10 +81,10 @@
 				required={!connection.has_token}
 				autocomplete="new-password"
 				placeholder={connection.has_token ? 'Leave blank to keep saved token' : 'Token secret'}
-			/></label
-		>
-		<label for="pve-ca"
-			>Proxmox CA certificate (PEM)<textarea
+			/>
+		</label>
+		<label for="pve-ca">
+			Proxmox CA certificate (PEM)<textarea
 				id="pve-ca"
 				class="input"
 				bind:value={pveCa}
@@ -92,21 +92,20 @@
 				placeholder={connection.has_ca_certificate
 					? 'Leave blank to keep saved certificate'
 					: 'Paste the cluster CA certificate, or leave blank for a publicly trusted certificate'}
-			></textarea></label
-		>
+			></textarea>
+		</label>
 	</div>
-	<label class="docker-toggle"
-		><input type="checkbox" bind:checked={dockerEnabled} /> Discover Docker hosts using authenticated
-		HTTPS</label
-	>
+	<label class="docker-toggle">
+		<input type="checkbox" bind:checked={dockerEnabled} /> Discover Docker hosts using authenticated HTTPS
+	</label>
 	{#if dockerEnabled}
 		<p class="text-muted">
 			Enable the TLS listener on each existing Docker engine. Guest LAN addresses are discovered
 			automatically. Certificates must cover those addresses.
 		</p>
 		<div class="form-grid">
-			<label for="docker-port"
-				>Docker HTTPS port<input
+			<label for="docker-port">
+				Docker HTTPS port<input
 					id="docker-port"
 					class="input"
 					type="number"
@@ -114,10 +113,10 @@
 					max="65535"
 					bind:value={dockerPort}
 					required
-				/></label
-			>
-			<label for="docker-ca"
-				>Docker CA certificate (PEM)<textarea
+				/>
+			</label>
+			<label for="docker-ca">
+				Docker CA certificate (PEM)<textarea
 					id="docker-ca"
 					class="input"
 					rows="3"
@@ -125,10 +124,10 @@
 					required={!connection.has_docker_certificates}
 					placeholder={connection.has_docker_certificates
 						? 'Leave blank to keep saved certificate'
-						: 'CA certificate'}></textarea></label
-			>
-			<label for="docker-cert"
-				>Docker client certificate (PEM)<textarea
+						: 'CA certificate'}></textarea>
+			</label>
+			<label for="docker-cert">
+				Docker client certificate (PEM)<textarea
 					id="docker-cert"
 					class="input"
 					rows="3"
@@ -136,10 +135,10 @@
 					required={!connection.has_docker_certificates}
 					placeholder={connection.has_docker_certificates
 						? 'Leave blank to keep saved certificate'
-						: 'Client certificate'}></textarea></label
-			>
-			<label for="docker-key"
-				>Docker client private key (PEM)<textarea
+						: 'Client certificate'}></textarea>
+			</label>
+			<label for="docker-key">
+				Docker client private key (PEM)<textarea
 					id="docker-key"
 					class="input"
 					rows="3"
@@ -149,8 +148,8 @@
 					spellcheck={false}
 					placeholder={connection.has_docker_certificates
 						? 'Leave blank to keep saved key'
-						: 'Client private key'}></textarea></label
-			>
+						: 'Client private key'}></textarea>
+			</label>
 		</div>
 	{/if}
 	<p class="text-muted">
@@ -168,11 +167,11 @@
 		padding: var(--space-5);
 	}
 	h2 {
-		font-size: 1.1rem;
+		font-size: var(--text-lg);
 		margin-bottom: var(--space-2);
 	}
 	p {
-		font-size: 0.85rem;
+		font-size: var(--text-sm);
 		margin: var(--space-2) 0 var(--space-4);
 	}
 	.form-grid {
@@ -184,7 +183,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-2);
-		font-size: 0.85rem;
+		font-size: var(--text-sm);
 	}
 	input,
 	textarea {
@@ -193,7 +192,7 @@
 	}
 	textarea {
 		font-family: var(--font-mono);
-		font-size: 0.8rem;
+		font-size: var(--text-xs);
 	}
 	.docker-toggle {
 		flex-direction: row;

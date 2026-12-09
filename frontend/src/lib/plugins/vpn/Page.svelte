@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHeader from '$components/common/PageHeader.svelte';
 	import { vpnApi } from '#lib/plugins/vpn/api.js';
 	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
@@ -314,24 +315,26 @@
 <svelte:head><title>VPN | Eero Dashboard</title></svelte:head>
 
 <div class="vpn-page">
-	<header class="page-header">
-		<div>
-			<h1>VPN</h1>
-			<p class="text-muted">NordVPN tunnel · OpenWrt {snapshot?.host ?? '192.168.4.10'}</p>
-		</div>
-		<div class="header-actions">
+	<PageHeader title="VPN" meta={`NordVPN tunnel · OpenWrt ${snapshot?.host ?? '192.168.4.10'}`}>
+		{#snippet actions()}
 			<Button
 				variant="primary"
 				loading={controlling === 'connect'}
 				disabled={!canControl || saving || refreshing || controlling !== null}
-				onclick={() => void controlTunnel('connect')}>Connect</Button
+				onclick={() => void controlTunnel('connect')}
 			>
+				Connect
+			</Button>
 			<Button
+				variant="secondary"
 				loading={controlling === 'disconnect'}
 				disabled={!canControl || saving || refreshing || controlling !== null}
-				onclick={() => void controlTunnel('disconnect')}>Disconnect</Button
+				onclick={() => void controlTunnel('disconnect')}
 			>
+				Disconnect
+			</Button>
 			<Button
+				variant="secondary"
 				icon="settings"
 				disabled={saving || controlling !== null}
 				onclick={() => {
@@ -341,16 +344,21 @@
 					tunnelKey = null;
 					tunnelError = null;
 					if (showConnection && connection) void findTunnels();
-				}}>Connection</Button
+				}}
 			>
+				Connection
+			</Button>
 			<Button
+				variant="secondary"
 				icon="refresh"
 				loading={refreshing}
 				disabled={saving || controlling !== null}
-				onclick={() => void refresh()}>Refresh</Button
+				onclick={() => void refresh()}
 			>
-		</div>
-	</header>
+				Refresh
+			</Button>
+		{/snippet}
+	</PageHeader>
 	<p class="schedule">Recorded every 30 seconds, including when this page is closed.</p>
 	{#if connection && !connection.control_target}<p class="text-muted">
 			Set the tunnel type and name in Connection to enable Connect and Disconnect.
@@ -362,11 +370,11 @@
 		<Card title="OpenWrt SSH connection">
 			<form onsubmit={saveConnection}>
 				<div class="connection-fields">
-					<label for="vpn-host"
-						>OpenWrt address<input id="vpn-host" class="input" bind:value={host} required /></label
-					>
-					<label for="vpn-port"
-						>SSH port<input
+					<label for="vpn-host">
+						OpenWrt address<input id="vpn-host" class="input" bind:value={host} required />
+					</label>
+					<label for="vpn-port">
+						SSH port<input
 							id="vpn-port"
 							class="input"
 							type="number"
@@ -374,19 +382,19 @@
 							max="65535"
 							bind:value={port}
 							required
-						/></label
-					>
-					<label for="vpn-username"
-						>Username<input
+						/>
+					</label>
+					<label for="vpn-username">
+						Username<input
 							id="vpn-username"
 							class="input"
 							bind:value={username}
 							autocomplete="username"
 							required
-						/></label
-					>
-					<label for="vpn-password"
-						>SSH password<input
+						/>
+					</label>
+					<label for="vpn-password">
+						SSH password<input
 							id="vpn-password"
 							class="input"
 							type="password"
@@ -395,18 +403,18 @@
 							placeholder={connection?.password_set
 								? 'Leave blank to keep saved password'
 								: 'Leave blank for passwordless SSH'}
-						/></label
-					>
-					<label for="vpn-interface"
-						>Tunnel interface<input
+						/>
+					</label>
+					<label for="vpn-interface">
+						Tunnel interface<input
 							id="vpn-interface"
 							class="input"
 							bind:value={tunnelInterface}
 							required
-						/></label
-					>
-					<label for="vpn-control-mode"
-						>Tunnel type<select
+						/>
+					</label>
+					<label for="vpn-control-mode">
+						Tunnel type<select
 							id="vpn-control-mode"
 							class="input"
 							bind:value={controlMode}
@@ -415,10 +423,10 @@
 						>
 							<option value="openvpn">OpenVPN service</option>
 							<option value="network">OpenWrt network interface (WireGuard / OpenVPN)</option>
-						</select></label
-					>
-					<label for="vpn-control-target"
-						>Tunnel name
+						</select>
+					</label>
+					<label for="vpn-control-target">
+						Tunnel name
 						{#if availableTunnels !== null}
 							<select
 								id="vpn-control-target"
@@ -446,14 +454,17 @@
 								aria-describedby="vpn-control-help"
 								disabled={discovering}
 							/>
-						{/if}</label
-					>
+						{/if}
+					</label>
 				</div>
 				<Button
+					variant="secondary"
 					loading={discovering}
 					disabled={saving || controlling !== null}
-					onclick={() => void findTunnels()}>Find tunnels</Button
+					onclick={() => void findTunnels()}
 				>
+					Find tunnels
+				</Button>
 				{#if discovering}<p role="status" class="text-muted">Finding VPN tunnels…</p>{/if}
 				{#if tunnelError}<p role="alert" class="error-banner">{tunnelError}</p>{/if}
 				{#if availableTunnels !== null && matchingTunnels.length === 0}<p
@@ -472,9 +483,9 @@
 					{/if}
 					Disconnecting affects clients using this tunnel.
 				</p>
-				<label class="enabled-toggle"
-					><input type="checkbox" bind:checked={enabled} /> Enable VPN monitoring</label
-				>
+				<label class="enabled-toggle">
+					<input type="checkbox" bind:checked={enabled} /> Enable VPN monitoring
+				</label>
 				<p class="text-muted">
 					The dashboard tests SSH before saving. Passwords stay on the dashboard server.
 				</p>
@@ -483,8 +494,10 @@
 					type="submit"
 					variant="primary"
 					loading={saving}
-					disabled={refreshing || discovering || controlling !== null}>Test and save</Button
+					disabled={refreshing || discovering || controlling !== null}
 				>
+					Test and save
+				</Button>
 			</form>
 		</Card>
 	{/if}
@@ -507,24 +520,24 @@
 							: 'unavailable'}
 				</p>
 			</Card>
-			<Card title="Connected clients"
-				><div class="metric-value">
+			<Card title="Connected clients">
+				<div class="metric-value">
 					{snapshot.stale ? '—' : (snapshot.connected_clients ?? '—')}
 				</div>
-				<p class="metric-note">Active connections through the tunnel</p></Card
-			>
-			<Card title="Tunnel download"
-				><div class="metric-value">
+				<p class="metric-note">Active connections through the tunnel</p>
+			</Card>
+			<Card title="Tunnel download">
+				<div class="metric-value">
 					{speed(snapshot.stale ? null : snapshot.download_mbps)} <span>Mbps</span>
 				</div>
-				<p class="metric-note">Average traffic since the previous reading</p></Card
-			>
-			<Card title="Tunnel upload"
-				><div class="metric-value">
+				<p class="metric-note">Average traffic since the previous reading</p>
+			</Card>
+			<Card title="Tunnel upload">
+				<div class="metric-value">
 					{speed(snapshot.stale ? null : snapshot.upload_mbps)} <span>Mbps</span>
 				</div>
-				<p class="metric-note">Average traffic since the previous reading</p></Card
-			>
+				<p class="metric-note">Average traffic since the previous reading</p>
+			</Card>
 		</div>
 		<p class="reading-time">
 			{snapshot.collected_at
@@ -549,8 +562,9 @@
 								<a
 									href="/devices/{encodeURIComponent(device.id)}"
 									title="View {device.display_name || device.hostname || ip} device information"
-									><code>{ip}</code></a
 								>
+									<code>{ip}</code>
+								</a>
 							{:else}
 								<code>{ip}</code>
 							{/if}
@@ -582,34 +596,32 @@
 		/>
 	</div>
 	{#if historyError}<p class="error-banner" role="alert">{historyError}</p>{/if}
-	<Card title="Tunnel throughput"
-		><TimeSeriesChart
+	<Card title="Tunnel throughput">
+		<TimeSeriesChart
 			title="Tunnel throughput"
 			datasets={throughput}
 			yAxisLabel="Mbps"
 			error={historyError}
-		/></Card
-	>
+		/>
+	</Card>
 	<div class="history-grid">
-		<Card title="Connected clients"
-			><TimeSeriesChart
+		<Card title="Connected clients">
+			<TimeSeriesChart
 				title="Connected clients"
 				datasets={clientHistory}
 				yAxisLabel="Clients"
 				error={historyError}
-			/></Card
-		>
-		<Card title="Connection status"
-			><TimeSeriesChart
+			/>
+		</Card>
+		<Card title="Connection status">
+			<TimeSeriesChart
 				title="Connection status"
 				datasets={statusHistory}
 				yAxisLabel="Status"
 				error={historyError}
 			/>
-			<p class="metric-note">
-				1 = connected · 0 = disconnected · −1 = unknown or unreachable
-			</p></Card
-		>
+			<p class="metric-note">1 = connected · 0 = disconnected · −1 = unknown or unreachable</p>
+		</Card>
 	</div>
 	<p class="text-muted">
 		Throughput measures tunnel traffic, averaged over each collection interval. Client counts
@@ -624,8 +636,6 @@
 		flex-direction: column;
 		gap: var(--space-4);
 	}
-	.page-header,
-	.header-actions,
 	.history-header {
 		display: flex;
 		justify-content: space-between;
@@ -633,19 +643,17 @@
 		gap: var(--space-3);
 		flex-wrap: wrap;
 	}
-	h1,
-	h2,
-	.page-header p {
+	h2 {
 		margin: 0;
 	}
 	h2 {
-		font-size: 1.125rem;
+		font-size: var(--text-lg);
 	}
 	.schedule,
 	.reading-time,
 	.metric-note {
 		color: var(--color-text-muted);
-		font-size: 0.8125rem;
+		font-size: var(--text-xs);
 		margin: 0;
 	}
 	.metrics-grid {
@@ -660,15 +668,15 @@
 		gap: var(--space-4);
 	}
 	.metric-value {
-		font-size: 1.75rem;
-		font-weight: 600;
+		font-size: var(--text-2xl);
+		font-weight: var(--weight-semibold);
 		margin-bottom: var(--space-2);
 		font-variant-numeric: tabular-nums;
 	}
 	.metric-value span {
-		font-size: 0.875rem;
+		font-size: var(--text-sm);
 		color: var(--color-text-muted);
-		font-weight: 400;
+		font-weight: var(--weight-regular);
 	}
 	.metric-note {
 		margin-top: var(--space-2);
@@ -699,7 +707,7 @@
 		gap: var(--space-4);
 	}
 	.connection-fields label {
-		font-size: 0.875rem;
+		font-size: var(--text-sm);
 	}
 	.enabled-toggle {
 		display: flex;
@@ -722,7 +730,7 @@
 	}
 	summary {
 		cursor: pointer;
-		font-size: 0.875rem;
+		font-size: var(--text-sm);
 		color: var(--color-text-secondary);
 	}
 	@media (max-width: 1100px) {

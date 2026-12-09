@@ -922,7 +922,7 @@ export const handlers = [
 				{
 					id: 'schedule-1',
 					name: 'Overnight',
-					days: ['mon', 'tue', 'wed', 'thu', 'fri'],
+					days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
 					start_time: '01:00',
 					end_time: '06:00',
 					enabled: true
@@ -1487,6 +1487,16 @@ export const handlers = [
 		});
 	}),
 
+	http.post('/api/profiles/:profileId/remove-devices', async ({ params, request }) => {
+		const body = (await request.json()) as { device_ids: string[] };
+		return HttpResponse.json({
+			success: true,
+			profile_id: params.profileId,
+			removed_count: body.device_ids.length,
+			message: null
+		});
+	}),
+
 	// Profile schedules (phase-6.0-revamp.md § 7 WP7, family 1). Verified
 	// read (list); every write below is unverified and gated (default here
 	// simulates the gate open - individual tests override with a 403
@@ -1524,7 +1534,7 @@ export const handlers = [
 		return HttpResponse.json({
 			id: params.scheduleId,
 			name: body.name ?? 'School nights',
-			days: body.days ?? ['monday'],
+			days: body.days ?? ['Monday'],
 			start: body.start ?? '20:00',
 			end: body.end ?? '07:00',
 			enabled: body.enabled ?? true
@@ -1864,6 +1874,61 @@ export const handlers = [
 	http.put('/api/profiles/:profileId/blocked-applications', async ({ request }) => {
 		const body = (await request.json()) as { applications: string[] };
 		return HttpResponse.json({ applications: body.applications });
+	}),
+
+	http.get('/api/profiles/:profileId/dns-policies', ({ params }) => {
+		return HttpResponse.json({
+			profile_id: params.profileId,
+			filters: {
+				block_gaming_content: false,
+				block_illegal_content: true,
+				block_messaging_content: false,
+				block_pornographic_content: true,
+				block_shopping_content: false,
+				block_social_content: false,
+				block_streaming_content: false,
+				block_violent_content: false,
+				safe_search_enabled: true,
+				youtube_restricted: false
+			},
+			is_content_filters_set: true,
+			dns_policies_enabled: true,
+			capable: true,
+			available_flags: [
+				'block_gaming_content',
+				'block_illegal_content',
+				'block_messaging_content',
+				'block_pornographic_content',
+				'block_shopping_content',
+				'block_social_content',
+				'block_streaming_content',
+				'block_violent_content',
+				'safe_search_enabled',
+				'youtube_restricted'
+			]
+		});
+	}),
+
+	http.put('/api/profiles/:profileId/content-filters', async ({ request }) => {
+		const body = (await request.json()) as { filters: Record<string, boolean> };
+		return HttpResponse.json({
+			success: true,
+			changed: true,
+			applied: true,
+			filters: {
+				block_gaming_content: false,
+				block_illegal_content: true,
+				block_messaging_content: false,
+				block_pornographic_content: true,
+				block_shopping_content: false,
+				block_social_content: false,
+				block_streaming_content: false,
+				block_violent_content: false,
+				safe_search_enabled: true,
+				youtube_restricted: false,
+				...body.filters
+			}
+		});
 	}),
 
 	// ============================================

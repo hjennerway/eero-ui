@@ -16,7 +16,7 @@
 	import TimeSeriesChart from '#lib/components/charts/TimeSeriesChart.svelte';
 	import { seriesColor, withAlpha } from '#lib/charts/defaults.js';
 	import { formatRelativeTime } from '#lib/utils/format-datetime.js';
-	import { formatMbps } from '#lib/utils/wan-throughput.js';
+	import { formatMbpsValue } from '#lib/utils/format-rate.js';
 
 	/** A latest reading older than this is shown muted, with a "Last reported" caption. */
 	const STALE_AFTER_MS = 2 * 60 * 1000;
@@ -82,7 +82,14 @@
 	}
 </script>
 
-<Card title="WAN Throughput">
+{#snippet rate(value: number | null | undefined)}
+	{@const text = formatMbpsValue(value)}
+	<span class="t-stat">
+		{text}{#if text !== '—'}<span class="t-stat-unit">&nbsp;Mbps</span>{/if}
+	</span>
+{/snippet}
+
+<Card title="WAN throughput">
 	{#snippet actions()}
 		<TimeRangeSelector
 			options={WAN_RANGE_OPTIONS}
@@ -95,12 +102,12 @@
 	{#if wanState.error && !wanState.data}
 		<ErrorState message={wanState.error} onRetry={retry} />
 	{:else if !wanState.data}
-		<TimeSeriesChart title="WAN throughput" loading={true} />
+		<TimeSeriesChart title="WAN throughput, in Mbps" showTitle={false} loading={true} />
 	{:else if wanState.enabled === false}
-		<p class="text-muted text-sm state-message" role="status">
+		<p class="t-meta" role="status">
 			WAN throughput is not enabled on this server.
 			<a
-				href="https://github.com/fulviofreitas/eero-ui/wiki/Configuration"
+				href="https://eero-ui-docs.pages.dev/configuration/environment-variables/#eero_dashboard_wan_live_usage"
 				target="_blank"
 				rel="noopener noreferrer"
 			>
@@ -108,7 +115,7 @@
 			</a>
 		</p>
 	{:else if !hasPoints}
-		<p class="text-muted text-sm state-message" role="status">
+		<p class="t-meta" role="status">
 			WAN throughput is unavailable. The collector has not reported a total for this network in the
 			selected range.
 		</p>
@@ -116,23 +123,24 @@
 		{#if wanState.error}
 			<ErrorState message={wanState.error} onRetry={retry} />
 		{/if}
-		<div class="wan-latest" class:stale={isStale} data-stale={isStale ? 'true' : 'false'}>
-			<dl class="wan-summary">
-				<div>
-					<dt class="text-muted text-sm">Download</dt>
-					<dd>{formatMbps(latestDownload?.y)}</dd>
+		<div class="stack-sm" class:stale={isStale} data-stale={isStale ? 'true' : 'false'}>
+			<dl class="row wan-summary">
+				<div class="stat">
+					<dt class="stat-label">Download</dt>
+					<dd>{@render rate(latestDownload?.y)}</dd>
 				</div>
-				<div>
-					<dt class="text-muted text-sm">Upload</dt>
-					<dd>{formatMbps(latestUpload?.y)}</dd>
+				<div class="stat">
+					<dt class="stat-label">Upload</dt>
+					<dd>{@render rate(latestUpload?.y)}</dd>
 				</div>
 			</dl>
 			{#if lastReported}
-				<p class="text-muted text-sm last-reported">Last reported {lastReported}</p>
+				<p class="stat-meta">Last reported {lastReported}</p>
 			{/if}
 		</div>
 		<TimeSeriesChart
-			title="WAN throughput"
+			title="WAN throughput, in Mbps"
+			showTitle={false}
 			datasets={chartDatasets}
 			yAxisLabel="Mbps"
 			loading={wanState.loading}
@@ -141,36 +149,18 @@
 </Card>
 
 <style>
-	.state-message {
-		margin: var(--space-4) 0 0;
-	}
-
-	.state-message a {
-		color: var(--color-accent);
-	}
-
-	.wan-latest {
-		margin-bottom: var(--space-4);
-	}
-
-	.wan-latest.stale {
-		opacity: 0.6;
+	/* A stale reading reads secondary (a colour token, never opacity-dimmed text). */
+	.stale .t-stat {
+		color: var(--color-text-secondary);
 	}
 
 	.wan-summary {
-		display: flex;
 		gap: var(--space-6);
 		margin: 0;
 	}
 
-	.wan-summary dd {
+	.wan-summary dd,
+	.stat-meta {
 		margin: 0;
-		font-size: 1.5rem;
-		font-weight: 600;
-		color: var(--color-text-primary);
-	}
-
-	.last-reported {
-		margin: var(--space-2) 0 0;
 	}
 </style>

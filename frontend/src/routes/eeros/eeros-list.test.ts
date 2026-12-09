@@ -1,16 +1,13 @@
 /**
- * Tests for the eeros list view after the DataTable migration
- * (phase-6.0-revamp.md § 6.2 Tier 2 / § 7 WP3).
+ * Tests for the eeros list view after the DataTable migration.
  *
- * The block view is untouched by this migration; these tests target the list view's DataTable:
- * default sort (location asc, per lessons-learned.md's alphabetical house rule), keyboard-driven
+ * The DataTable is the page's only view control (its Detailed / Compact / List switch; no
+ * page-level Grid / List toggle). These tests cover the default sort (location asc, per lessons-learned.md's alphabetical house rule), keyboard-driven
  * sort cycling with `aria-sort`, and the empty state. Uses MSW's default 2-eero fixture
  * (Bedroom, Living Room - already alphabetical) from tests/mocks/handlers.ts.
  *
- * The eeros table is row-clickable (`onRowClick`, navigates to the eero detail page), which
- * gives every body `<tr>` an explicit `role="button"` for keyboard accessibility - that
- * intentionally overrides its implicit `row` role, so body rows must be read via `querySelector`
- * rather than `getAllByRole('row')` (which would only ever find the header row).
+ * Each eero's name is a link to its detail page; the row itself is not a button (a link nested
+ * in a button row fails WCAG 4.1.2). Body rows are read via `querySelector`.
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
@@ -21,20 +18,41 @@ import Page from './+page.svelte';
 
 function bodyRowFirstCellText() {
 	return Array.from(screen.getByRole('table').querySelectorAll('tbody tr')).map((row) =>
-		row.querySelector('.eero-location')?.textContent?.trim()
+		row.querySelector('.cell-primary a')?.textContent?.trim()
 	);
 }
 
 async function renderListView() {
 	render(Page);
 	await waitFor(() => expect(screen.getByText('Living Room')).toBeInTheDocument());
-	await fireEvent.click(screen.getByTitle('List view'));
 	await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument());
 }
 
 describe('eeros page - list view', () => {
 	beforeEach(() => {
 		server.resetHandlers();
+	});
+
+	// The DataTable's own Detailed / Compact / List switch is the only view control (it may hide
+	// itself for very short tables, so its presence is not asserted against this 2-row fixture).
+	it('renders the table directly, with no page-level Grid / List toggle', async () => {
+		await renderListView();
+
+		expect(screen.queryByRole('group', { name: 'Layout' })).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Grid' })).toBeNull();
+	});
+
+	it('shows firmware and the status light as "LED" with On / Off', async () => {
+		await renderListView();
+
+		expect(screen.getByRole('columnheader', { name: /^Firmware/ })).toBeInTheDocument();
+		expect(screen.getByRole('columnheader', { name: /^LED/ })).toBeInTheDocument();
+		const cells = Array.from(screen.getByRole('table').querySelectorAll('td[data-col="led"]')).map(
+			(td) => td.textContent?.trim()
+		);
+		expect(cells.length).toBe(2);
+		for (const cell of cells) expect(['On', 'Off', '—']).toContain(cell);
+		expect(screen.queryByText(/^LED on$/)).toBeNull();
 	});
 
 	it('defaults to sorting by location ascending', async () => {
@@ -70,7 +88,7 @@ describe('eeros page - list view', () => {
 		await waitFor(() => expect(screen.getByText('No eero nodes found.')).toBeInTheDocument());
 	});
 
-	// Skeleton-first loading (phase-6.0-revamp.md § 6.1/6.2 Tier 3, WP9).
+	// Skeleton-first loading.
 	it('shows a table-rows skeleton, not the empty state, before the first fetch resolves', async () => {
 		server.use(
 			http.get('/api/eeros', async () => {

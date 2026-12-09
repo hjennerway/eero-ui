@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Handle, Position } from '@xyflow/svelte';
 	import Icon from '$components/common/Icon.svelte';
+	import { formatMbps } from '#lib/utils/format-rate.js';
 	import type { TopologyNodeData } from '#lib/stores/topology.js';
 	let { data, selected = false }: { data: TopologyNodeData; selected?: boolean } = $props();
 	let ports = $derived((data.ports ?? []).filter((p) => p.kind === 'physical'));
@@ -24,7 +25,7 @@
 			{#each ports as port (port.id)}
 				<span
 					class:up={port.status === 'up'}
-					title={`${port.name}: ${port.status}${port.speed_mbps ? ` · ${port.speed_mbps} Mbps` : ''}`}
+					title={`${port.name}: ${port.status}${port.speed_mbps ? ` · ${formatMbps(port.speed_mbps)}` : ''}`}
 				></span>
 			{/each}
 		</div>

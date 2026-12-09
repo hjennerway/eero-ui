@@ -34,9 +34,9 @@
 			</div>
 		</div>
 		<div class="node-actions">
-			<span class:up={data.node.status === 'online'} class="state"
-				>{stateLabel(data.node.status)}</span
-			>
+			<span class:up={data.node.status === 'online'} class="state">
+				{stateLabel(data.node.status)}
+			</span>
 			<button
 				type="button"
 				class="nodrag collapse-button"
@@ -60,9 +60,9 @@
 				>
 					<div class="guest-heading">
 						<h3>{guest.name}</h3>
-						<span class:up={guest.status === 'running'} class="state"
-							>{guest.template ? 'Template' : stateLabel(guest.status)}</span
-						>
+						<span class:up={guest.status === 'running'} class="state">
+							{guest.template ? 'Template' : stateLabel(guest.status)}
+						</span>
 					</div>
 					<p class="guest-kind">{guest.kind === 'qemu' ? 'VM' : 'LXC'} · {guest.vmid}</p>
 					<p class="os">
@@ -81,10 +81,10 @@
 					{:else if guest.eero_device_ids.length}
 						<div class="device-links nodrag nopan">
 							{#each guest.eero_device_ids as deviceId, index (deviceId)}
-								<a href={`/devices/${encodeURIComponent(deviceId)}`}
-									>eero device{guest.eero_device_ids.length > 1 ? ` ${index + 1}` : ''}
-									<span aria-hidden="true">↗</span></a
-								>
+								<a href={`/devices/${encodeURIComponent(deviceId)}`}>
+									eero device{guest.eero_device_ids.length > 1 ? ` ${index + 1}` : ''}
+									<span aria-hidden="true">↗</span>
+								</a>
 							{/each}
 						</div>
 					{:else}
@@ -100,10 +100,11 @@
 					{/if}
 					{#if guest.docker.status === 'available' || guest.docker.status === 'stale'}
 						<details open class="docker-box nodrag nopan">
-							<summary
-								><strong>Docker</strong>{#if guest.docker.version}<span>{guest.docker.version}</span
-									>{/if}</summary
-							>
+							<summary>
+								<strong>Docker</strong>{#if guest.docker.version}<span>
+										{guest.docker.version}
+									</span>{/if}
+							</summary>
 							{#if guest.docker.status === 'stale'}
 								<p class="docker-note">{guest.docker.message}</p>
 							{/if}
@@ -116,10 +117,10 @@
 								{#each guest.docker.containers.filter((container) => data.showStopped || container.state === 'running') as container (container.id)}
 									<li>
 										<span class="container-name">{container.name}</span>
-										<span class:up={container.state === 'running'} class="state"
-											>{stateLabel(container.state)}{#if container.health}
-												· {container.health}{/if}</span
-										>
+										<span class:up={container.state === 'running'} class="state">
+											{stateLabel(container.state)}{#if container.health}
+												· {container.health}{/if}
+										</span>
 									</li>
 								{:else}
 									<li class="source-note">
@@ -145,7 +146,7 @@
 
 <style>
 	.proxmox-node {
-		--node-orange: #f5a15a;
+		--node-orange: var(--color-warning-text);
 		width: 100%;
 		border: 2px solid var(--node-orange);
 		border-radius: var(--radius-lg);
@@ -154,7 +155,7 @@
 		padding: var(--space-4);
 	}
 	:global([data-theme='light']) .proxmox-node {
-		--node-orange: #a94708;
+		--node-orange: var(--color-warning-text);
 	}
 	header,
 	.node-heading,

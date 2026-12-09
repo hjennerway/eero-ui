@@ -1,5 +1,5 @@
 /**
- * Handler-coverage guard (plan Â§ 8.2): asserts every request the `api` client
+ * Handler-coverage guard: asserts every request the `api` client
  * in `client.ts` can issue is served by a handler in `tests/mocks/handlers.ts`.
  *
  * Approach: call every leaf method on `api` (the same client every store/
@@ -13,9 +13,8 @@
  *
  * The explicit call list below is intentionally exhaustive and mirrors
  * `client.ts`'s public surface 1:1 (deliberate choice over parsing the module
- * with a bundler-level AST walk, which would be brittle and opaque to change
- * - see plan Â§ 8.2 "parse the api object or maintain an explicit list â€” say
- * which"). Adding a method to `client.ts` without adding it here is caught by
+ * with a bundler-level AST walk, which would be brittle and opaque to
+ * change). Adding a method to `client.ts` without adding it here is caught by
  * `coverage.test.ts`'s companion assertion at the bottom: the call count must
  * match the number of leaf functions found by walking the `api` object.
  */
@@ -255,6 +254,7 @@ describe('api client handler coverage', () => {
 			() => api.profiles.rename('profile-1', 'Renamed'),
 			() => api.profiles.delete('profile-1'),
 			() => api.profiles.assignDevices('profile-1', ['dev-1']),
+			() => api.profiles.removeDevices('profile-1', ['dev-1']),
 			() =>
 				api.profiles.getInsights('profile-1', {
 					start: '2026-01-01T00:00:00Z',
@@ -279,6 +279,8 @@ describe('api client handler coverage', () => {
 				}),
 			() => api.profiles.getBlockedApplications('profile-1'),
 			() => api.profiles.setBlockedApplications('profile-1', ['com.example.app']),
+			() => api.profiles.getProfileDnsPolicies('profile-1'),
+			() => api.profiles.setProfileContentFilters('profile-1', { safe_search_enabled: true }),
 			() => api.networks.getContentFilter('network-123'),
 			() => api.networks.allowDomain('network-123', 'example.com'),
 			() => api.networks.unallowDomain('network-123', 'example.com'),
@@ -330,6 +332,6 @@ describe('api client handler coverage', () => {
 		// Guards the guard: if client.ts grows a new method, this fails until
 		// the call list above is updated too, instead of silently covering
 		// only a subset forever.
-		expect(countLeafMethods(api)).toBe(147);
+		expect(countLeafMethods(api)).toBe(150);
 	});
 });

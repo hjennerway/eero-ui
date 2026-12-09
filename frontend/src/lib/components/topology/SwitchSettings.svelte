@@ -101,7 +101,7 @@
 </script>
 
 <div class="settings-actions">
-	<Button icon="settings" onclick={load}>Switch settings</Button>
+	<Button variant="secondary" icon="settings" onclick={load}>Switch settings</Button>
 	{#if saved}<span class="text-muted" role="status">Switch settings saved.</span>{/if}
 </div>
 
@@ -237,6 +237,7 @@
 										{/each}
 										<div class="row">
 											<Button
+												variant="secondary"
 												size="sm"
 												disabled={unmanaged.devices.length >= 32}
 												onclick={() => unmanaged.devices.push({ name: '', ip: '', mac: '' })}
@@ -259,6 +260,7 @@
 							{/each}
 							<div class="row">
 								<Button
+									variant="secondary"
 									size="sm"
 									disabled={entry.unmanaged_switches.length >= 8}
 									onclick={() =>
@@ -290,6 +292,7 @@
 				{/each}
 				<div>
 					<Button
+						variant="secondary"
 						disabled={switches.length >= 4}
 						onclick={() =>
 							switches.push({
@@ -307,7 +310,7 @@
 			</fieldset>
 			{#if error}<p class="text-danger" role="alert">{error}</p>{/if}
 			<div class="row footer">
-				<Button onclick={close} disabled={saving}>Cancel</Button>
+				<Button variant="secondary" onclick={close} disabled={saving}>Cancel</Button>
 				<Button type="submit" variant="primary" loading={saving} disabled={!changed}>
 					Save switches
 				</Button>
@@ -315,7 +318,7 @@
 		</form>
 	{:else}
 		<p class="text-danger" role="alert">{error}</p>
-		<div><Button onclick={load}>Retry</Button></div>
+		<div><Button variant="secondary" onclick={load}>Retry</Button></div>
 	{/if}
 </Modal>
 

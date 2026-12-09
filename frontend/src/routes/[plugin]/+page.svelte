@@ -12,7 +12,7 @@
 
 {#if $pluginState.error}
 	<p role="alert">{$pluginState.error}</p>
-	<Button onclick={() => loadPlugins()}>Retry</Button>
+	<Button variant="secondary" onclick={() => loadPlugins()}>Retry</Button>
 {:else if !$pluginState.loaded}
 	<p role="status">Loading plugin…</p>
 {:else if !plugin}

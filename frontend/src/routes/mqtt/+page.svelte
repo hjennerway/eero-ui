@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHeader from '$components/common/PageHeader.svelte';
 	import { enabledPlugins } from '#lib/plugins/registry.js';
 	import { onMount } from 'svelte';
 	import { api } from '$api/client';
@@ -108,10 +109,7 @@
 </svelte:head>
 
 <div class="mqtt-page">
-	<header class="page-header">
-		<h1>MQTT</h1>
-		<p class="text-muted">Connect your eero network to Home Assistant.</p>
-	</header>
+	<PageHeader title="MQTT" meta="Connect your eero network to Home Assistant."></PageHeader>
 
 	{#if error}
 		<p class="form-error" role="alert">{error}</p>
@@ -119,7 +117,7 @@
 	{#if loading}
 		<p role="status">Loading MQTT settings…</p>
 	{:else if !status}
-		<Button onclick={() => void load()}>Retry</Button>
+		<Button variant="secondary" onclick={() => void load()}>Retry</Button>
 	{:else}
 		<Card title="Broker connection">
 			<div class="connection-status" role="status">
@@ -188,9 +186,9 @@
 						The saved password stays on the server and is never returned to your browser.
 					</p>
 					{#if status.password_set}
-						<label class="clear-password"
-							><input type="checkbox" bind:checked={clearPassword} /> Remove saved password</label
-						>
+						<label class="clear-password">
+							<input type="checkbox" bind:checked={clearPassword} /> Remove saved password
+						</label>
 					{/if}
 					<label class="toggle-row discovery-toggle">
 						<span>Home Assistant auto discovery</span>
@@ -260,12 +258,6 @@
 		max-width: 760px;
 		display: grid;
 		gap: var(--space-6);
-	}
-	.page-header h1 {
-		margin: 0;
-	}
-	.page-header p {
-		margin-bottom: 0;
 	}
 	fieldset {
 		border: 0;
