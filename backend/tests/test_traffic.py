@@ -10,8 +10,34 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
 from app.deps import require_auth
+from app.config import settings
 from app.plugins import install_plugins, load_plugins
 from app.plugins.traffic.plugin import read_feed, victoria_client
+from app.plugins.traffic.plugin import bandwidth
+
+
+async def test_bandwidth_sparse_samples(monkeypatch):
+    query = AsyncMock(
+        return_value={
+            "data": {
+                "result": [
+                    {
+                        "metric": {"device_id": "a", "direction": "download"},
+                        "values": [[9820, "3"], [9940, "0"]],
+                    }
+                ]
+            }
+        }
+    )
+    monkeypatch.setattr(victoria_client, "query_range", query)
+    monkeypatch.setattr(settings, "wan_live_usage", False)
+    assert await bandwidth("123", 10000) is None
+    query.assert_not_called()
+    monkeypatch.setattr(settings, "wan_live_usage", True)
+    assert await bandwidth("123", 10000) == {
+        "a": {"download": {"average": 1.5, "samples": 2, "recent": None, "peak": 3}}
+    }
+    assert 'network_id="123"' in query.call_args.args[0]
 
 
 def test_sensor_to_dashboard(tmp_path):

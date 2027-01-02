@@ -27,7 +27,7 @@
 			loading = true;
 			const [snapshot, clients] = await Promise.allSettled([
 				fetchWithHandling<Insights>('/traffic/' + encodeURIComponent(networkId)),
-				api.devices.list({ networkId, connectedOnly: true })
+				api.devices.list({ networkId })
 			]);
 			loading = false;
 			if (!active) return;
@@ -57,12 +57,26 @@
 	);
 	let clients = $derived(
 		devices
+			.filter((d) => d.connected)
 			.map((d) => {
 				const uptime = d.id ? data?.availability?.[d.id] : undefined;
 				return { d, uptime, score: experience(d, uptime) };
 			})
 			.sort((a, b) => (a.score ?? 101) - (b.score ?? 101))
 	);
+	let consumers = $derived.by(() => {
+		const byId = new Map(devices.map((d) => [d.id, label(d)]));
+		return Object.entries(data?.bandwidth ?? {})
+			.map(([id, r]) => ({
+				name: byId.get(id) ?? id,
+				...r,
+				total: (r.download?.average ?? 0) + (r.upload?.average ?? 0)
+			}))
+			.sort((a, b) => b.total - a.total);
+	});
+	function rate(value?: number | null) {
+		return value == null ? '—' : value.toFixed(2);
+	}
 	let search = $derived(query.trim().toLowerCase());
 	let apps = $derived(
 		(data?.applications.rows ?? []).filter((a) =>
@@ -80,6 +94,88 @@
 {#if !$selectedNetworkId}<p>Select a network to view traffic.</p>
 {:else if data}
 	<div class="insights">
+		<Card
+			title="Internet usage by client"
+			meta="eero · Last hour · Highest average throughput first"
+		>
+			{#if !data.wan_enabled}
+				<p>
+					Enable <code>EERO_DASHBOARD_WAN_LIVE_USAGE=true</code> to log client rates without a packet
+					sensor.
+				</p>
+			{:else if data.bandwidth === null}<p>Rate history unavailable.</p>
+			{:else if !consumers.length}<p>Waiting for the first eero bandwidth samples.</p>
+			{:else}
+				<p>
+					Download ↓ and upload ↑ in Mbps. Averages exclude missing samples. A dash means no reading
+					in that interval.
+				</p>
+				<div class="scroll">
+					<table>
+						<thead>
+							<tr>
+								<th>Client</th><th>Last minute ↓ / ↑</th><th>Average ↓ / ↑</th><th>
+									Peak ↓ / ↑
+								</th><th>Samples</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each consumers as row}<tr>
+									<td>{row.name}</td>
+									<td>{rate(row.download?.recent)} / {rate(row.upload?.recent)}</td>
+									<td>{rate(row.download?.average)} / {rate(row.upload?.average)}</td>
+									<td>{rate(row.download?.peak)} / {rate(row.upload?.peak)}</td>
+									<td>{row.download?.samples ?? row.upload?.samples}</td>
+								</tr>{/each}
+						</tbody>
+					</table>
+				</div>
+			{/if}
+		</Card>
+		<Card title="Client experience" meta="Connected clients · Lowest scores first">
+			<p>
+				Wi-Fi scores combine current signal (60%) and the share of connected samples over the last
+				hour (40%). Wired scores use connected samples alone. Sleep can lower a score. Missing
+				readings show a dash.
+			</p>
+			{#if data.availability === null}<p>Connection history unavailable.</p>{/if}
+			<div class="scroll">
+				<table>
+					<thead>
+						<tr>
+							<th>Client</th><th>Access point</th><th>Signal</th><th>Connected</th><th>
+								Score / 100
+							</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each clients as c}<tr>
+								<td>{label(c.d)}</td><td>{c.d.connected_to_eero ?? '—'}</td>
+								<td>
+									{c.d.connection_type === 'wired'
+										? 'Wired'
+										: c.d.signal_strength == null
+											? '—'
+											: c.d.signal_strength + ' dBm'}
+								</td>
+								<td>{c.uptime == null ? '—' : c.uptime + '%'}</td>
+								<td>
+									{#if c.score != null}<meter
+											min="0"
+											max="100"
+											low="60"
+											high="80"
+											optimum="100"
+											value={c.score}
+											aria-label={label(c.d) + ' experience'}
+										></meter>
+										{c.score}{:else}—{/if}
+								</td>
+							</tr>{:else}<tr><td colspan="5">No connected clients to display.</td></tr>{/each}
+					</tbody>
+				</table>
+			</div>
+		</Card>
 		<Card title="Applications" meta={feedLabel(data.applications)}>
 			<p>
 				Observed flows only. Traffic that bypasses the mirror is excluded. Generic protocols and
@@ -155,51 +251,6 @@
 			{:else}<p>
 					Check the Suricata eve.json feed and enable alert and stats events for this network.
 				</p>{/if}
-		</Card>
-
-		<Card title="Client experience" meta="Connected clients · Lowest scores first">
-			<p>
-				Wi-Fi scores combine current signal (60%) and the share of connected samples over the last
-				hour (40%). Wired scores use connected samples alone. Sleep can lower a score. Missing
-				readings show a dash.
-			</p>
-			{#if data.availability === null}<p>Connection history unavailable.</p>{/if}
-			<div class="scroll">
-				<table>
-					<thead>
-						<tr>
-							<th>Client</th><th>Access point</th><th>Signal</th><th>Connected</th><th>
-								Score / 100
-							</th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each clients as c}<tr>
-								<td>{label(c.d)}</td><td>{c.d.connected_to_eero ?? '—'}</td>
-								<td>
-									{c.d.connection_type === 'wired'
-										? 'Wired'
-										: c.d.signal_strength == null
-											? '—'
-											: c.d.signal_strength + ' dBm'}
-								</td>
-								<td>{c.uptime == null ? '—' : c.uptime + '%'}</td>
-								<td>
-									{#if c.score != null}<meter
-											min="0"
-											max="100"
-											low="60"
-											high="80"
-											optimum="100"
-											value={c.score}
-											aria-label={label(c.d) + ' experience'}
-										></meter>
-										{c.score}{:else}—{/if}
-								</td>
-							</tr>{:else}<tr><td colspan="5">No connected clients to display.</td></tr>{/each}
-					</tbody>
-				</table>
-			</div>
 		</Card>
 	</div>
 {:else if !error}<p role="status">Loading traffic…</p>{/if}

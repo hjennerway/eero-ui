@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import math
 import os
 from collections import Counter
 from contextlib import asynccontextmanager
@@ -13,6 +14,7 @@ from time import time
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
 
+from ...config import settings
 from ...deps import require_auth, validate_request_path_ids
 from ...services.victoria import victoria_client
 from ...transformers import extract_list, normalize_network
@@ -120,6 +122,43 @@ async def availability(network_id: str):
         return None
 
 
+async def bandwidth(network_id: str, end: int):
+    if not settings.wan_live_usage:
+        return None
+    try:
+        response = await victoria_client.query_range(
+            f'last_over_time(eero_device_wan_mbps{{network_id="{network_id}"}}[60s])',
+            str(end - 59 * 60),
+            str(end),
+            "60s",
+            nocache=True,
+        )
+        clients = {}
+        for series in response["data"]["result"]:
+            labels = series["metric"]
+            direction = labels["direction"]
+            if direction not in ("download", "upload"):
+                continue
+            points = [(float(t), float(v)) for t, v in series["values"]]
+            points = [
+                (t, v)
+                for t, v in points
+                if math.isfinite(v) and v >= 0 and end - 3600 < t <= end
+            ]
+            if not points:
+                continue
+            timestamp, rate = max(points)
+            clients.setdefault(labels["device_id"], {})[direction] = {
+                "recent": rate if timestamp == end else None,
+                "average": sum(v for _, v in points) / len(points),
+                "peak": max(v for _, v in points),
+                "samples": len(points),
+            }
+        return clients
+    except (httpx.HTTPError, KeyError, TypeError, ValueError, IndexError):
+        return None
+
+
 @router.get("/{network_id}")
 async def insights(network_id: str, client=Depends(require_auth)):
     networks = extract_list(await client.get_networks(refresh_cache=False), "networks")
@@ -127,12 +166,19 @@ async def insights(network_id: str, client=Depends(require_auth)):
         raise HTTPException(404, "Network unavailable")
     directory = Path(os.getenv("EERO_DASHBOARD_TRAFFIC_DIR", "/traffic")) / network_id
     now = time()
-    apps, ids, history = await asyncio.gather(
+    apps, ids, history, rates = await asyncio.gather(
         asyncio.to_thread(read_feed, directory / "applications.jsonl", now, ids=False),
         asyncio.to_thread(read_feed, directory / "eve.json", now, ids=True),
         availability(network_id),
+        bandwidth(network_id, int(now)),
     )
-    return dict(applications=apps, alerts=ids, availability=history)
+    return dict(
+        applications=apps,
+        alerts=ids,
+        availability=history,
+        wan_enabled=settings.wan_live_usage,
+        bandwidth=rates,
+    )
 
 
 @asynccontextmanager

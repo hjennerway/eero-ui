@@ -2,6 +2,12 @@
 
 Open **Traffic** on the selected eero network. The bundled plugin is enabled by default. If you set an explicit plugin list, append `traffic` to `EERO_DASHBOARD_PLUGINS` and restart the backend. The page refreshes once per minute while visible.
 
+## Start with eero only
+
+No Pi-hole access, second NIC, mirror or routing change is required for the first two panels. The plugin makes no DNS changes. To enable per-client logging set `EERO_DASHBOARD_WAN_LIVE_USAGE=true` in the Compose .env file and recreate the dashboard container. With the Traffic plugin enabled, the existing opt-in WAN burst supplies per-device rates as well as the network total. This costs one eero cloud write per network per minute when due and a shared settle wait of about 12 seconds. MQTT alone does not opt clients into this history.
+
+VictoriaMetrics retains `eero_device_wan_mbps` with network ID, device ID and direction under the configured retention policy. The dashboard ranks clients by combined average rates for the last hour, including clients that have since disconnected. Each direction shows the last minute, sampled average and sampled peak. Missing minutes are excluded. These are internet rates, not cumulative byte counts. Short bursts between samples can be missed. No application names, domains or packet contents come from these readings.
+
 ## Client experience
 
 No sensor is required. VictoriaMetrics supplies the percentage of recorded connection samples where the client was online during the last hour. A collection gap contributes no samples. Wired scores use that percentage directly. For Wi-Fi, the dashboard combines 40% of that percentage with 60% of the current signal score, scaled linearly from 0 at −90 dBm to 100 at −55 dBm and clamped at either end. Only currently connected clients appear. A dash indicates insufficient data.
@@ -9,6 +15,10 @@ No sensor is required. VictoriaMetrics supplies the percentage of recorded conne
 This estimate can penalize sleeping clients. It does not measure packet loss or latency. A newly observed client may have very few samples.
 
 ## Optional passive sensors
+
+For a software-only deployment, start on a Linux interface already carrying the traffic of interest. For example, a sensor within a Proxmox guest can inspect that guest's traffic. A sensor on an existing OpenWrt tunnel interface can observe routed IP traffic before outbound tunnel encryption or after inbound tunnel decryption, subject to capture support, available CPU and address translation. A tunnel interface may lack client MACs. The dashboard falls back to IP addresses. Use only one observation point per feed to avoid double counting.
+
+An ordinary VM on the same virtual switch does not receive other clients' unicast traffic automatically. A virtual mirror can expand coverage to selected guest interfaces without another physical NIC. It still misses traffic that never reaches the host. Only use the physical option below for broader wired visibility.
 
 Keep eero as gateway. Mirror both directions of the downstream switch port facing the gateway to a dedicated capture interface on a Linux VM. Use a separate management interface. Leave the capture NIC up without an IP address. Verify mirror traffic reaches the VM before diagnosing the dashboard. Clients using the gateway's own Wi-Fi and local transfers that bypass this port can be invisible. Oversubscribed mirrors can lose packets.
 

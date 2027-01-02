@@ -20,6 +20,7 @@ services:
       EERO_DASHBOARD_SESSION_SECRET: "${EERO_DASHBOARD_SESSION_SECRET:?Session secret required - run openssl rand -hex 32}"
       # Metrics collection configuration
       EERO_DASHBOARD_COLLECTION_INTERVAL: "${EERO_DASHBOARD_COLLECTION_INTERVAL:-60}"
+      EERO_DASHBOARD_WAN_LIVE_USAGE: "${EERO_DASHBOARD_WAN_LIVE_USAGE:-false}"
       EERO_DASHBOARD_METRICS_RETENTION: "${EERO_DASHBOARD_METRICS_RETENTION:-1y}"
       # EERO_DASHBOARD_DISCOVERY_FILE: /discovery/arp.json
       # An empty value disables plugins; MQTT and WAN sensors remain available.

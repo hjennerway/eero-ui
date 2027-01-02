@@ -8,7 +8,10 @@ export type Feed<T> = {
 	count?: number;
 	rows: T[];
 };
+type Rate = { recent: number | null; average: number; peak: number; samples: number };
 export type Insights = {
+	wan_enabled: boolean;
+	bandwidth: Record<string, { download?: Rate; upload?: Rate }> | null;
 	availability: Record<string, number> | null;
 	applications: Feed<{ name: string; client: string; mac: string; bytes: number }>;
 	alerts: Feed<{

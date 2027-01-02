@@ -156,6 +156,7 @@ class MetricsCollector:
         interval_seconds: int = 60,
         publish_samples: Callable[[list[Sample]], None] | None = None,
         wan_enabled: Callable[[], bool] | None = None,
+        device_wan: bool = False,
     ) -> None:
         """Initialize the collector.
 
@@ -168,6 +169,8 @@ class MetricsCollector:
             wan_enabled: Called each cycle; when it returns True, live WAN
                 throughput is collected (one burst request per minute per
                 network). None disables it.
+            device_wan: Save per-client rates on fresh bursts for the Traffic
+                plugin. This setting never requests a burst by itself.
         """
         self._get_eero_client = get_eero_client
         self._victoria = victoria_client
@@ -179,6 +182,7 @@ class MetricsCollector:
         self._rate_limited_this_cycle = False
         self._publish_samples = publish_samples
         self._wan_enabled = wan_enabled
+        self._device_wan = device_wan
         self._wan = WanTracker()
 
     @property
@@ -548,12 +552,40 @@ class MetricsCollector:
             self._append_wan_samples(network_id, network_name, samples)
         connected_count = 0
 
+        measured = set()
+        measured_at = int(time.time() * 1000) if self._device_wan and refresh else None
         for raw_device in raw_device_list:
             device = normalize_device(raw_device)
             device_id = device.get("id")
             if not device_id:
                 _LOGGER.debug("Skipping device with no resolvable id")
                 continue
+
+            if (
+                measured_at is not None
+                and device.get("connected")
+                and device_id not in measured
+            ):
+                # Reuse only fresh burst readings. One missing client must not
+                # discard valid readings from other devices.
+                pair = aggregate_wan_usage([raw_device])
+                if pair is not None:
+                    measured.add(device_id)
+                    for direction, rate in zip(
+                        ("download", "upload"), pair, strict=True
+                    ):
+                        samples.append(
+                            Sample(
+                                "eero_device_wan_mbps",
+                                rate,
+                                measured_at,
+                                labels={
+                                    "network_id": network_id,
+                                    "device_id": device_id,
+                                    "direction": direction,
+                                },
+                            )
+                        )
 
             if self._collect_device_samples(
                 network_id, device_id, device, samples, now_ms

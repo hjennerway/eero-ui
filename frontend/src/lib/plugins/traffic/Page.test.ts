@@ -14,6 +14,28 @@ vi.mock('$stores', async () => {
 afterEach(cleanup);
 const feed = { latest: null, status: 'live', skipped: 0, truncated: false, rows: [] };
 
+it('shows sampled internet rates even without sensors and keeps missing values distinct from zero', async () => {
+	mocks.list.mockResolvedValue([{ nickname: 'Tablet', id: 'tab', connected: false }]);
+	const missing = { ...feed, status: 'missing' };
+	mocks.snapshot.mockResolvedValue({
+		wan_enabled: true,
+		bandwidth: {
+			tab: {
+				download: { recent: null, average: 2, peak: 4, samples: 3 },
+				upload: { recent: 0, average: 0, peak: 0, samples: 3 }
+			}
+		},
+		availability: {},
+		applications: missing,
+		alerts: missing
+	});
+	render(Page);
+	await screen.findByText('Tablet');
+	expect(screen.getByText('— / 0.00')).toBeTruthy();
+	expect(screen.getByText('2.00 / 0.00')).toBeTruthy();
+	expect(screen.getByText('4.00 / 0.00')).toBeTruthy();
+});
+
 it('associates clients and filters application and IDS rows independently', async () => {
 	mocks.list.mockResolvedValue([
 		{ nickname: 'TV', mac: 'AA', connected: true, id: 'abc', connection_type: 'wired' }
