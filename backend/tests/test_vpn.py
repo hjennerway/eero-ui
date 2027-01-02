@@ -84,6 +84,16 @@ def test_clients_only_include_unique_replied_tunnel_flows():
     snapshot, _ = vpn.parse_reading(vpn.VPNConfig(), reading())
     assert snapshot.status == "connected" and snapshot.connected_clients == 2
     assert snapshot.connected_client_ips == ["192.168.4.50", "192.168.4.51"]
+    assert snapshot.flow_summary["protocols"] == {"tcp": 1, "udp": 2}
+    assert snapshot.flow_summary["connections"] == 3
+    assert snapshot.flow_summary["clients"][0] == {
+        "ip": "192.168.4.50", "connections": 2, "destinations": 2
+    }
+    data = reading()
+    data["CONNTRACK"] = data["CONNTRACK"].replace("dst=8.8.8.8 src=", "dst=8.8.8.8 dport=443 src=")
+    enriched, _ = vpn.parse_reading(vpn.VPNConfig(), data)
+    assert enriched.flow_summary["services"] == {"tcp/443": 1}
+    assert "8.8.8.8" not in str(enriched.flow_summary)
     snapshot, _ = vpn.parse_reading(vpn.VPNConfig(), reading(probe="1"))
     assert snapshot.status == "unknown" and snapshot.reachable
     snapshot, _ = vpn.parse_reading(vpn.VPNConfig(), reading(conntrack="UNAVAILABLE"))

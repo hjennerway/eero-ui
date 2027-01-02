@@ -90,6 +90,9 @@ class GuestInventory(BaseModel):
     name: str
     status: str = "unknown"
     template: bool = False
+    netin: int | None = None
+    netout: int | None = None
+    uptime: int | None = None
     os_name: str | None = None
     os_version: str | None = None
     os_source: Literal["configured", "guest_agent", "docker"] = "configured"

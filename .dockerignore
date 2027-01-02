@@ -56,3 +56,6 @@ tests
 # OS
 .DS_Store
 Thumbs.db
+
+# Private traffic sensor feeds
+/traffic/

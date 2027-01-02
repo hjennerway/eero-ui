@@ -41,7 +41,7 @@ class Settings(BaseModel):
     mqtt_file: str | None = None
     nas_file: str | None = None
     vpn_file: str | None = None
-    plugins: list[str] = ["nas", "vpn", "virtualization"]
+    plugins: list[str] = ["nas", "vpn", "virtualization", "traffic"]
 
     # eero-api SDK tuning (phase-6.0-revamp.md § 3.1, decision 6)
     sdk_legacy_cookie: bool = False
@@ -126,7 +126,7 @@ def get_settings() -> Settings:
         plugins=[
             name.strip()
             for name in os.environ.get(
-                "EERO_DASHBOARD_PLUGINS", "nas,vpn,virtualization"
+                "EERO_DASHBOARD_PLUGINS", "nas,vpn,virtualization,traffic"
             ).split(",")
             if name.strip()
         ],

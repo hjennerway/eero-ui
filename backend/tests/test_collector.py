@@ -950,6 +950,23 @@ def error_counts(batch) -> dict[str, float]:
 class TestWanThroughput:
     """Live WAN throughput: flag-gated, burst-then-sum, absent when unknown."""
 
+    @pytest.mark.parametrize("enabled", [True, False])
+    async def test_device_samples_only_on_fresh_bursts(
+        self, wan_client, fake_victoria, wan_sleep, enabled
+    ):
+        collector = make_wan_collector(wan_client, fake_victoria, clock=FakeClock())
+        collector._device_wan = enabled
+        await collector.run_cycle()
+        await collector.run_cycle()
+        rows = samples_by_name(fake_victoria.written_batches[0], "eero_device_wan_mbps")
+        assert sorted(r.value for r in rows) == (
+            [0.5, 1.5, 3.5, 6.5] if enabled else []
+        )
+        assert not samples_by_name(
+            fake_victoria.written_batches[1], "eero_device_wan_mbps"
+        )
+        wan_client.create_burst_reporter.assert_awaited_once()
+
     @pytest.mark.parametrize("enabled", [None, False])
     async def test_flag_off_never_bursts_and_reads_devices_plainly(
         self, wan_client, fake_victoria, wan_sleep, enabled

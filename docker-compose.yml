@@ -7,6 +7,8 @@ services:
     volumes:
       # Persist session data and metrics across container restarts
       - eero-data:/data
+      # Optional passive sensor feeds. See docs/fork/Traffic.md.
+      # - ./traffic:/traffic:ro
       # Enable together with the optional LAN discovery worker below.
       # - eero-discovery:/discovery:ro
     environment:
@@ -18,10 +20,11 @@ services:
       EERO_DASHBOARD_SESSION_SECRET: "${EERO_DASHBOARD_SESSION_SECRET:?Session secret required - run openssl rand -hex 32}"
       # Metrics collection configuration
       EERO_DASHBOARD_COLLECTION_INTERVAL: "${EERO_DASHBOARD_COLLECTION_INTERVAL:-60}"
+      EERO_DASHBOARD_WAN_LIVE_USAGE: "${EERO_DASHBOARD_WAN_LIVE_USAGE:-false}"
       EERO_DASHBOARD_METRICS_RETENTION: "${EERO_DASHBOARD_METRICS_RETENTION:-1y}"
       # EERO_DASHBOARD_DISCOVERY_FILE: /discovery/arp.json
       # An empty value disables plugins; MQTT and WAN sensors remain available.
-      EERO_DASHBOARD_PLUGINS: "${EERO_DASHBOARD_PLUGINS-nas,vpn,virtualization}"
+      EERO_DASHBOARD_PLUGINS: "${EERO_DASHBOARD_PLUGINS-nas,vpn,virtualization,traffic}"
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]

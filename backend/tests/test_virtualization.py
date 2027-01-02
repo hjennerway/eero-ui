@@ -298,6 +298,9 @@ async def test_discovery_migration_and_partial_docker_failure(inventory, monkeyp
                     "type": "lxc",
                     "node": "pve-2" if moved[0] else "pve-1",
                     "vmid": 101,
+                    "netin": 97000,
+                    "netout": 82000,
+                    "uptime": 900,
                     "name": "services",
                     "status": "running",
                 },
@@ -358,6 +361,7 @@ async def test_discovery_migration_and_partial_docker_failure(inventory, monkeyp
     assert linux.os_name == "Debian GNU/Linux 12"
     assert linux.os_source == "docker"
     assert linux.eero_device_ids == ["dev-1"]
+    assert (linux.netin,linux.netout,linux.uptime)==(97000,82000,900)
     assert windows.os_name == "Microsoft Windows 11"
     assert windows.os_source == "guest_agent"
     assert {container.state for container in linux.docker.containers} == {

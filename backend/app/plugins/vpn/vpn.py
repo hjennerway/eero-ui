@@ -12,6 +12,7 @@ import shlex
 import socket
 import tempfile
 import time
+from collections import Counter, defaultdict
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -91,6 +92,7 @@ class VPNSnapshot(BaseModel):
     reachable: bool = False
     connected_clients: int | None = None
     connected_client_ips: list[str] | None = None
+    flow_summary: dict | None = None
     download_mbps: float | None = None
     upload_mbps: float | None = None
     rx_bytes: int | None = None
@@ -392,6 +394,10 @@ def parse_reading(
         )
     else:
         clients: set[ipaddress.IPv4Address | ipaddress.IPv6Address] = set()
+        protocols = Counter()
+        services = Counter()
+        by_client = Counter()
+        peers = defaultdict(set)
         for row in rows:
             if "UNREPLIED" in row or (" tcp " in row and " ESTABLISHED " not in row):
                 continue
@@ -403,9 +409,35 @@ def parse_reading(
                 and destinations[1] in tunnel_addresses
             ):
                 try:
-                    clients.add(ipaddress.ip_address(sources[0]))
+                    address = ipaddress.ip_address(sources[0])
+                    destination = ipaddress.ip_address(destinations[0])
                 except ValueError:
                     continue
+                clients.add(address)
+                source = str(address)
+                peers[source].add(destination)
+                by_client[source] += 1
+                protocol = next(
+                    (
+                        p
+                        for p in ("tcp", "udp", "icmp", "icmpv6")
+                        if p in row.split()[:4]
+                    ),
+                    "other",
+                )
+                protocols[protocol] += 1
+                port = re.search(r"\bdport=(\d{1,5})\b", row.split("src=")[1])
+                if port and int(port[1]) <= 65535:
+                    services[f"{protocol}/{port[1]}"] += 1
+        snapshot.flow_summary = {
+            "connections": sum(protocols.values()),
+            "protocols": dict(protocols),
+            "services": dict(services.most_common(12)),
+            "clients": [
+                {"ip": ip, "connections": count, "destinations": len(peers[ip])}
+                for ip, count in by_client.most_common(50)
+            ],
+        }
         snapshot.connected_client_ips = [
             str(address)
             for address in sorted(
@@ -589,6 +621,16 @@ class VPNService:
             for name, value in values.items()
             if value is not None
         ]
+        if snapshot.flow_summary is not None:
+            for protocol in ("tcp", "udp", "icmp", "icmpv6", "other"):
+                samples.append(
+                    Sample(
+                        "vpn_tracked_connections",
+                        snapshot.flow_summary["protocols"].get(protocol, 0),
+                        timestamp,
+                        {**labels, "protocol": protocol},
+                    )
+                )
         try:
             await asyncio.wait_for(self.victoria.write(samples), timeout=5)
         except (VictoriaWriteError, TimeoutError):

@@ -42,6 +42,7 @@ class SwitchPort(BaseModel):
     speed_mbps: int | None = None
     macs: list[str] = Field(default_factory=list)
     neighbors: list[SwitchNeighbor] = Field(default_factory=list)
+    counters: dict[str, int] = Field(default_factory=dict, exclude=True)
 
 
 class SwitchSnapshot(BaseModel):
@@ -86,6 +87,22 @@ ROOTS = {
 }
 Table = dict[tuple[int, ...], Any]
 
+# A separate, lightweight read for Traffic. Skip LLDP and forwarding tables.
+COUNTER_ROOTS = {
+    "rx": "1.3.6.1.2.1.31.1.1.1.6",
+    "tx": "1.3.6.1.2.1.31.1.1.1.10",
+    "discontinuity": "1.3.6.1.2.1.31.1.1.1.19",
+    "rx_errors": "1.3.6.1.2.1.2.2.1.14",
+    "tx_errors": "1.3.6.1.2.1.2.2.1.20",
+    "rx_discards": "1.3.6.1.2.1.2.2.1.13",
+    "tx_discards": "1.3.6.1.2.1.2.2.1.19",
+}
+TRAFFIC_ROOTS = {
+    k: v
+    for k, v in ROOTS.items()
+    if k.startswith("if_") and k not in ("if_alias", "if_mac")
+} | COUNTER_ROOTS
+
 
 def octets(value: Any) -> bytes:
     return value.asOctets() if hasattr(value, "asOctets") else b""
@@ -127,6 +144,7 @@ def normalize_ports(tables: dict[str, Table]) -> list[SwitchPort]:
             kind="lag" if int(kind) == 161 else "physical",
             status={1: "up", 2: "down"}.get(state, "unknown"),
             speed_mbps=speed if state == 1 and speed > 0 else None,
+            counters={k: int(table(k)[key]) for k in COUNTER_ROOTS if key in table(k)},
         )
 
     for prefix, length in (("fdb", 6), ("qfdb", 7)):
@@ -193,7 +211,7 @@ def normalize_ports(tables: dict[str, Table]) -> list[SwitchPort]:
     return sorted(ports.values(), key=lambda port: port.id)
 
 
-async def poll_switch(config: SwitchConfig) -> SwitchSnapshot:
+async def poll_switch(config: SwitchConfig, *, traffic: bool = False) -> SwitchSnapshot:
     snapshot = SwitchSnapshot(
         id=config.id, name=config.name, host=str(config.host), status="unreachable"
     )
@@ -220,7 +238,7 @@ async def poll_switch(config: SwitchConfig) -> SwitchSnapshot:
             snapshot.model = text_value(values[0][1]) or None
             snapshot.mac = mac_text(values[1][1])
             tables: dict[str, Table] = {}
-            for name, root in ROOTS.items():
+            for name, root in (TRAFFIC_ROOTS if traffic else ROOTS).items():
                 rows: Table = {}
                 root_parts = tuple(int(n) for n in root.split("."))
                 async for error, status, _, bindings in bulk_walk_cmd(

@@ -1,8 +1,8 @@
 # Dashboard plugins and upstream updates
 
-NAS, VPN and virtualization are bundled plugins. All three are enabled by default, preserving `/nas`, `/vpn`, `/virtualization`, their `/api` endpoints, saved configuration files and MQTT topic/entity IDs. MQTT settings, broker connectivity, eero metrics and live WAN sensors remain core functionality. Switches and discovery also remain in core for now.
+NAS, VPN, virtualization and [traffic](fork/Traffic.md) are bundled plugins. All four are enabled by default, preserving `/nas`, `/vpn`, `/virtualization`, their `/api` endpoints, saved configuration files and MQTT topic/entity IDs. MQTT settings, broker connectivity, eero metrics and live WAN sensors remain core functionality. Switches and discovery also remain in core for now.
 
-Set `EERO_DASHBOARD_PLUGINS=nas,vpn,virtualization` to enable all three, `EERO_DASHBOARD_PLUGINS=vpn` to enable only VPN, or an empty value to run without plugins. Restart the backend after changing this setting. Disabled plugins have no API routes, sidebar links or running collectors, and their Python modules are not imported. Existing retained Home Assistant entities from a disabled plugin expire; disabling a plugin does not erase its saved configuration or retained discovery records.
+Set `EERO_DASHBOARD_PLUGINS=nas,vpn,virtualization,traffic` to enable all four, `EERO_DASHBOARD_PLUGINS=vpn` to enable only VPN, or an empty value to run without plugins. Restart the backend after changing this setting. Disabled plugins have no API routes, sidebar links or running collectors, and their Python modules are not imported. Existing retained Home Assistant entities from a disabled plugin expire; disabling a plugin does not erase its saved configuration or retained discovery records.
 
 Plugins are trusted source code shipped with the application. Adding one requires a rebuild; this is not a remote plugin marketplace or a sandbox for untrusted code.
 

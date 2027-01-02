@@ -466,6 +466,11 @@ class VirtualizationService:
             name=resource.get("name") or f"{kind.upper()} {vmid}",
             status=resource.get("status", "unknown"),
             template=bool(resource.get("template")),
+            **{
+                key: resource[key]
+                for key in ("netin", "netout", "uptime")
+                if type(resource.get(key)) is int and resource[key] >= 0
+            },
         )
         base = f"/nodes/{quote(str(resource['node']), safe='')}/{kind}/{vmid}"
         try:

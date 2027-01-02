@@ -139,6 +139,7 @@ async def lifespan(app: FastAPI):
             ),
             wan_enabled=lambda: settings.wan_live_usage
             or bool(app.state.mqtt_service and app.state.mqtt_service.config.enabled),
+            device_wan=settings.wan_live_usage and "traffic" in settings.plugins,
         )
         app.state.metrics_collector = collector
         stack.push_async_callback(
