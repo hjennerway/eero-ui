@@ -8,6 +8,25 @@ No Pi-hole access, second NIC, mirror or routing change is required for the firs
 
 VictoriaMetrics retains `eero_device_wan_mbps` with network ID, device ID and direction under the configured retention policy. The dashboard ranks clients by combined average rates for the last hour, including clients that have since disconnected. Each direction shows the last minute, sampled average and sampled peak. Missing minutes are excluded. These are internet rates, not cumulative byte counts. Short bursts between samples can be missed. No application names, domains or packet contents come from these readings.
 
+## Analytics using existing connections
+
+Select a client, port or guest name for a throughput chart covering 1, 6 or 24 hours. The input values are sampled at different points on a traffic path. A VM upload could appear in guest, switch, VPN and eero readings. Keep these views separate when estimating usage.
+
+| Source | Data and cadence | Coverage |
+| --- | --- | --- |
+| eero | Last-minute throughput grouped by current eero, profile or device type. The experience table includes moves and disconnects from the last hour. | Group totals require both directions and use current assignments. Sleeping devices can disconnect normally. The newest 500 roaming events are available. |
+| Managed switches | The Traffic worker polls configured switches over read-only SNMP approximately once per minute. It records port state, RX/TX, speed-based utilization, errors, discards and observed state changes. | Physical and aggregated ports can overlap. IF-MIB high-capacity octet counters are required for rates. The busier direction divided by negotiated speed gives utilization. |
+| Proxmox | The worker reads cached QEMU and LXC network counters from the Virtualization plugin. Its normal background refresh is ten minutes. Visiting Virtualization can shorten the interval. | Guest counters include LAN traffic. Templates are excluded. Docker containers inside a guest share that guest's measurements. No extra Proxmox calls or credentials are needed. |
+| OpenWrt | The VPN plugin reuses its existing 30-second tunnel readings. Traffic shows the 50 busiest tracked clients by connection count, distinct destination counts, protocol totals and 12 most frequent destination ports. | This is the dashboard-wide VPN tunnel across network views. Only replied, tracked connections NATed through the tunnel qualify. TCP must be established. Tunnel traffic outside this path is invisible. Port names are hints. |
+
+The switch and guest panels appear after successful inventory reads. Expect a dash until two compatible snapshots arrive. Counter decreases, discontinuities, changed guest hosts, long gaps and guest uptime resets restart the baseline. Stale inventories and repeated snapshots contribute no extra bytes. Recorded 24-hour volumes sum valid deltas ending within the window. Gaps can undercount traffic and changes between polls can be missed. Reusing a switch ID and port index or a guest ID can combine their retained history.
+
+The Traffic plugin writes link metrics under `traffic_link_*` with network, kind and link ID labels. The VPN plugin records `vpn_tracked_connections` by tunnel and protocol. Raw conntrack lines and destination addresses are not written to the history store. No new endpoint, route, mirror or packet capture service is needed on the monitored devices. Disable the Traffic plugin to stop its switch polling and link history worker.
+
+### Worth checking
+
+This panel highlights current observations only. A bandwidth spike requires at least ten samples and a recent rate of at least 5 Mbps exceeding three times that direction's hourly average. Other indicators are Wi-Fi at or below −75 dBm, three or more disconnects in the past hour for a connected client, port utilization of at least 80%, and new errors or discards. These are troubleshooting thresholds. They do not classify malicious traffic or replace an IDS.
+
 ## Client experience
 
 No sensor is required. VictoriaMetrics supplies the percentage of recorded connection samples where the client was online during the last hour. A collection gap contributes no samples. Wired scores use that percentage directly. For Wi-Fi, the dashboard combines 40% of that percentage with 60% of the current signal score, scaled linearly from 0 at −90 dBm to 100 at −55 dBm and clamped at either end. Only currently connected clients appear. A dash indicates insufficient data.

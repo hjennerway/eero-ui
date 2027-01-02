@@ -5,14 +5,61 @@ import Page from './Page.svelte';
 const mocks = vi.hoisted(() => ({ snapshot: vi.fn(), list: vi.fn() }));
 vi.mock('$api/client', () => ({
 	fetchWithHandling: mocks.snapshot,
-	api: { devices: { list: mocks.list } }
+	api: {
+		devices: { list: mocks.list },
+		metrics: { roaming: vi.fn().mockResolvedValue({ events: [] }) }
+	}
 }));
 vi.mock('$stores', async () => {
 	const { writable } = await import('svelte/store');
-	return { selectedNetworkId: writable('123') };
+	return { selectedNetworkId: writable('123'), theme: writable('light') };
 });
 afterEach(cleanup);
 const feed = { latest: null, status: 'live', skipped: 0, truncated: false, rows: [] };
+
+it('displays port and VPN evidence, flags load and opens scoped history', async () => {
+	mocks.list.mockResolvedValue([]);
+	mocks.snapshot
+		.mockResolvedValueOnce({
+			applications: feed,
+			alerts: feed,
+			availability: {},
+			wan_enabled: false,
+			links: {
+				warnings: [],
+				rows: [
+					{
+						kind: 'port',
+						name: 'LAN 1',
+						parent: 'Office',
+						id: 'office:1',
+						time: 1000,
+						values: { rx_mbps: 90, tx_mbps: 10, utilization: 90 }
+					}
+				]
+			},
+			vpn: {
+				status: 'connected',
+				interface: 'tun0',
+				flows: {
+					connections: 2,
+					protocols: { tcp: 2 },
+					services: { 'tcp/443': 2 },
+					clients: [{ ip: '192.168.1.3', connections: 2, destinations: 1 }]
+				}
+			}
+		})
+		.mockResolvedValue({ rx: [], tx: [] });
+	render(Page);
+	await screen.findByText(/High port utilization/);
+	expect(screen.getByText('192.168.1.3')).toBeTruthy();
+	expect(screen.getByText(/tcp\/443 HTTPS/)).toBeTruthy();
+	await fireEvent.click(screen.getByRole('button', { name: 'Office / LAN 1' }));
+	await screen.findByText('No readings in this interval.');
+	expect(mocks.snapshot).toHaveBeenLastCalledWith('/traffic/123/history', {
+		params: { kind: 'port', key: 'office:1', window: '1h' }
+	});
+});
 
 it('shows sampled internet rates even without sensors and keeps missing values distinct from zero', async () => {
 	mocks.list.mockResolvedValue([{ nickname: 'Tablet', id: 'tab', connected: false }]);

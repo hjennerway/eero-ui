@@ -9,7 +9,70 @@ export type Feed<T> = {
 	rows: T[];
 };
 type Rate = { recent: number | null; average: number; peak: number; samples: number };
+export type Target = { kind: 'guest' | 'port' | 'client'; name: string; id: string };
+export type Link = Target & {
+	parent: string;
+	detail: string;
+	status: string;
+	time: number;
+	speed?: number | null;
+	peak?: number | null;
+	peak_rx?: number | null;
+	peak_tx?: number | null;
+	transitions?: number | null;
+	rx_bytes?: number | null;
+	tx_bytes?: number | null;
+	errors?: number | null;
+	discards?: number | null;
+	values: Partial<
+		Record<
+			| 'rx_mbps'
+			| 'tx_mbps'
+			| 'utilization'
+			| 'rx_errors'
+			| 'tx_errors'
+			| 'rx_discards'
+			| 'tx_discards',
+			number
+		>
+	>;
+};
+export const services: Record<string, string> = {
+	'tcp/443': 'HTTPS',
+	'udp/443': 'QUIC',
+	'tcp/80': 'HTTP',
+	'tcp/22': 'SSH',
+	'tcp/53': 'DNS',
+	'udp/53': 'DNS',
+	'udp/123': 'NTP',
+	'tcp/853': 'DNS over TLS',
+	'tcp/993': 'IMAPS',
+	'tcp/587': 'Mail submission',
+	'udp/3478': 'STUN / TURN'
+};
+export function spike(rate?: Rate) {
+	return (
+		!!rate &&
+		rate.samples >= 10 &&
+		rate.recent != null &&
+		rate.recent >= 5 &&
+		rate.recent > rate.average * 3
+	);
+}
 export type Insights = {
+	links?: { rows: Link[]; warnings: string[] } | null;
+	vpn?: {
+		status: string;
+		interface?: string;
+		download?: number | null;
+		upload?: number | null;
+		flows?: {
+			connections: number;
+			protocols: Record<string, number>;
+			services: Record<string, number>;
+			clients: { ip: string; connections: number; destinations: number }[];
+		} | null;
+	} | null;
 	wan_enabled: boolean;
 	bandwidth: Record<string, { download?: Rate; upload?: Rate }> | null;
 	availability: Record<string, number> | null;

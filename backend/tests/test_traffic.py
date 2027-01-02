@@ -113,3 +113,20 @@ async def test_network_scope(monkeypatch, tmp_path):
         response = await client.get("/api/traffic/123")
         assert response.json()["availability"] == {"abc": 75}
         assert 'network_id="123"' in query.call_args.args[0]
+        metrics = AsyncMock(
+            return_value={
+                "data": {
+                    "result": [{"values": [[100, "0"], [120, "NaN"], [180, "2.5"]]}]
+                }
+            }
+        )
+        monkeypatch.setattr(victoria_client, "query_range", metrics)
+        path = "/api/traffic/123/history?kind=port&window=6h&key="
+        assert (await client.get(path + "bad%22key")).status_code == 422
+        assert (
+            await client.get(path.replace("123", "456") + "office:1")
+        ).status_code == 404
+        metrics.assert_not_called()
+        series = await client.get(path + "office:1")
+        assert series.json()["rx"] == [{"x": 100000, "y": 0}, {"x": 180000, "y": 2.5}]
+        assert 'link_id="office:1"' in metrics.call_args.args[0]

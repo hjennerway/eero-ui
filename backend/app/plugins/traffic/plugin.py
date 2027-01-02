@@ -10,15 +10,17 @@ from datetime import datetime
 from ipaddress import ip_address
 from pathlib import Path
 from time import time
+from typing import Literal
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request, Query
 
 from ...config import settings
 from ...deps import require_auth, validate_request_path_ids
 from ...services.victoria import victoria_client
 from ...transformers import extract_list, normalize_network
-from .. import Plugin
+from .. import Plugin, stop_task
+from .links import LinkMonitor
 
 router = APIRouter(dependencies=[Depends(validate_request_path_ids)])
 LIMIT = 4 * 1024 * 1024
@@ -159,18 +161,97 @@ async def bandwidth(network_id: str, end: int):
         return None
 
 
-@router.get("/{network_id}")
-async def insights(network_id: str, client=Depends(require_auth)):
+async def check_network(network_id, client):
     networks = extract_list(await client.get_networks(refresh_cache=False), "networks")
     if not any(normalize_network(n).get("id") == network_id for n in networks):
         raise HTTPException(404, "Network unavailable")
+
+
+@router.get("/{network_id}/history")
+async def history(
+    network_id: str,
+    kind: Literal["client", "guest", "port"],
+    key: str = Query(pattern=r"^[A-Za-z0-9_.:-]{1,128}$"),
+    window: Literal["1h", "6h", "24h"] = "1h",
+    client=Depends(require_auth),
+):
+    await check_network(network_id, client)
+    if kind == "client" and not settings.wan_live_usage:
+        raise HTTPException(404, "Client history disabled")
+    end = int(time())
+    start = end - int(window[:-1]) * 3600 + 60
+
+    async def series(direction):
+        if kind == "client":
+            metric = "eero_device_wan_mbps"
+            labels = f'device_id="{key}",direction="{direction}"'
+        else:
+            metric = (
+                "traffic_link_" + ("rx" if direction == "download" else "tx") + "_mbps"
+            )
+            labels = f'kind="{kind}",link_id="{key}"'
+        result = await victoria_client.query_range(
+            f'last_over_time({metric}{{network_id="{network_id}",{labels}}}[60s])',
+            str(start),
+            str(end),
+            "60s",
+            nocache=True,
+        )
+        return [
+            dict(x=int(float(t) * 1000), y=float(v))
+            for r in result["data"]["result"]
+            for t, v in r["values"]
+            if math.isfinite(float(v)) and float(v) >= 0
+        ]
+
+    try:
+        rx, tx = await asyncio.gather(series("download"), series("upload"))
+    except (
+        httpx.HTTPError,
+        KeyError,
+        TypeError,
+        ValueError,
+        IndexError,
+        OverflowError,
+    ):
+        raise HTTPException(503, "Traffic history unavailable") from None
+    return dict(rx=rx, tx=tx)
+
+
+def vpn_summary(state, now):
+    service = getattr(state, "vpn", None)
+    if not service:
+        return None
+    reading = service.snapshot
+    if reading.status == "disabled":
+        return None
+    if (
+        reading.stale
+        or not reading.collected_at
+        or now - reading.collected_at.timestamp() > 90
+    ):
+        return {"status": "stale"}
+    return dict(
+        status=reading.status,
+        interface=reading.interface,
+        flows=reading.flow_summary,
+        download=reading.download_mbps,
+        upload=reading.upload_mbps,
+    )
+
+
+@router.get("/{network_id}")
+async def insights(request: Request, network_id: str, client=Depends(require_auth)):
+    await check_network(network_id, client)
     directory = Path(os.getenv("EERO_DASHBOARD_TRAFFIC_DIR", "/traffic")) / network_id
     now = time()
-    apps, ids, history, rates = await asyncio.gather(
+    monitor = getattr(request.app.state, "traffic", None)
+    apps, ids, history, rates, links = await asyncio.gather(
         asyncio.to_thread(read_feed, directory / "applications.jsonl", now, ids=False),
         asyncio.to_thread(read_feed, directory / "eve.json", now, ids=True),
         availability(network_id),
         bandwidth(network_id, int(now)),
+        monitor.snapshot(network_id) if monitor else asyncio.sleep(0, result=None),
     )
     return dict(
         applications=apps,
@@ -178,12 +259,21 @@ async def insights(network_id: str, client=Depends(require_auth)):
         availability=history,
         wan_enabled=settings.wan_live_usage,
         bandwidth=rates,
+        links=links,
+        vpn=vpn_summary(request.app.state, now),
     )
 
 
 @asynccontextmanager
 async def lifespan(app):
-    yield
+    monitor = LinkMonitor(app)
+    app.state.traffic = monitor
+    task = asyncio.create_task(monitor.run())
+    try:
+        yield
+    finally:
+        await stop_task(task)
+        app.state.traffic = None
 
 
 plugin = Plugin(id="traffic", router=router, lifespan=lifespan)
