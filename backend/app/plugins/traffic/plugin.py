@@ -1,0 +1,143 @@
+"""Authenticated per-network sensor summaries and client availability."""
+
+import asyncio
+import json
+import os
+from collections import Counter
+from contextlib import asynccontextmanager
+from datetime import datetime
+from ipaddress import ip_address
+from pathlib import Path
+from time import time
+
+import httpx
+from fastapi import APIRouter, Depends, HTTPException
+
+from ...deps import require_auth, validate_request_path_ids
+from ...services.victoria import victoria_client
+from ...transformers import extract_list, normalize_network
+from .. import Plugin
+
+router = APIRouter(dependencies=[Depends(validate_request_path_ids)])
+LIMIT = 4 * 1024 * 1024
+
+
+def read_feed(path: Path, now: float, *, ids: bool):
+    """Read a bounded tail, ignoring unfinished lines and unrelated EVE fields."""
+    result = dict(status="missing", latest=None, truncated=False, skipped=0, rows=[])
+    try:
+        with path.open("rb") as stream:
+            offset = max(0, stream.seek(0, 2) - LIMIT)
+            stream.seek(offset)
+            data = stream.read(LIMIT)
+    except FileNotFoundError:
+        return result
+    except OSError:
+        return {**result, "status": "unreadable"}
+    result["truncated"] = bool(offset)
+    totals = Counter()
+    latest = 0
+    for line in data.split(b"\n")[int(bool(offset)) : -1]:
+        try:
+            if len(line) > 65536:
+                raise ValueError
+            row = json.loads(line)
+            event = row["event_type"]
+            if event not in (
+                ("alert", "stats") if ids else ("application", "heartbeat")
+            ):
+                continue
+            stamp = datetime.fromisoformat(row["timestamp"])
+            if stamp.tzinfo is None or stamp.timestamp() > now + 60:
+                raise ValueError
+            ts = stamp.timestamp()
+            if ts >= now - 3600 and event == "alert":
+                alert = row["alert"]
+                result["rows"].append(
+                    dict(
+                        time=ts,
+                        severity=int(alert["severity"]),
+                        name=str(alert["signature"])[:200],
+                        sid=int(alert["signature_id"]),
+                        source=str(ip_address(row["src_ip"])),
+                        destination=str(ip_address(row["dest_ip"])),
+                        action=str(alert.get("action", "unknown"))[:32],
+                    )
+                )
+            elif ts >= now - 3600 and event == "application":
+                size = row["bytes"]
+                if type(size) is not int or not 0 <= size <= 2**53 - 1:
+                    raise ValueError
+                key = (
+                    str(row["application"])[:96],
+                    str(ip_address(row["client"])),
+                    str(row["mac"])[:17].lower(),
+                )
+                totals[key] += size
+            latest = max(latest, ts)
+        except (
+            ValueError,
+            TypeError,
+            KeyError,
+            OverflowError,
+            RecursionError,
+            OSError,
+        ):
+            result["skipped"] += 1
+    result["latest"] = latest or None
+    result["status"] = (
+        ("live" if now - latest <= 180 else "stale") if latest else "no readings"
+    )
+    if ids:
+        result["rows"].sort(key=lambda item: item["time"], reverse=True)
+    else:
+        result["rows"] = [
+            dict(name=name, client=client, mac=mac, bytes=size)
+            for (name, client, mac), size in totals.most_common()
+        ]
+    cap = 100 if ids else 500
+    result["count"] = len(result["rows"])
+    result["rows"] = result["rows"][:cap]
+    return result
+
+
+async def availability(network_id: str):
+    # Sum across label changes (roaming, renames) before dividing.
+    samples = f'eero_device_connected{{network_id="{network_id}"}}[1h]'
+    query = (
+        f"sum by(device_id)(sum_over_time({samples})) / "
+        f"sum by(device_id)(count_over_time({samples}))"
+    )
+    try:
+        response = await victoria_client.query(query)
+        values = {}
+        for series in response["data"]["result"]:
+            fraction = float(series["value"][1])
+            if 0 <= fraction <= 1:
+                values[series["metric"]["device_id"]] = round(100 * fraction, 1)
+        return values
+    except (httpx.HTTPError, KeyError, TypeError, ValueError, IndexError):
+        return None
+
+
+@router.get("/{network_id}")
+async def insights(network_id: str, client=Depends(require_auth)):
+    networks = extract_list(await client.get_networks(refresh_cache=False), "networks")
+    if not any(normalize_network(n).get("id") == network_id for n in networks):
+        raise HTTPException(404, "Network unavailable")
+    directory = Path(os.getenv("EERO_DASHBOARD_TRAFFIC_DIR", "/traffic")) / network_id
+    now = time()
+    apps, ids, history = await asyncio.gather(
+        asyncio.to_thread(read_feed, directory / "applications.jsonl", now, ids=False),
+        asyncio.to_thread(read_feed, directory / "eve.json", now, ids=True),
+        availability(network_id),
+    )
+    return dict(applications=apps, alerts=ids, availability=history)
+
+
+@asynccontextmanager
+async def lifespan(app):
+    yield
+
+
+plugin = Plugin(id="traffic", router=router, lifespan=lifespan)

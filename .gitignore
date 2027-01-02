@@ -81,3 +81,6 @@ logs/
 
 # Local knowledge-graph tool output (never commit)
 graphify-out/
+
+# Private traffic sensor feeds
+/traffic/
