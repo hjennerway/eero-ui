@@ -1,0 +1,16 @@
+# Signal the default-branch workflow without checking out or executing PR code.
+name: Auto-Merge PR events
+
+on:
+  pull_request:
+    types: [labeled, unlabeled, synchronize, opened, edited, ready_for_review, reopened, unlocked]
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions: {}
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "PR metadata changed"
